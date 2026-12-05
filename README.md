@@ -29,8 +29,9 @@ kennt nur die Lehrkraft. Kolleginnen und Kollegen können die Umfrage ohne Einri
 1. **Mit Cloudflare verbinden** – genauso wie bei der Spielewahl: Im Cloudflare-Dashboard unter
    **Workers & Pages** eine neue Anwendung erstellen und dabei das GitHub-Repository `kbs-umfrage`
    importieren. Der Name der Anwendung muss **kbs-umfrage** lauten (so steht es in `wrangler.jsonc`),
-   dann stimmen die Adressen oben. Branch: **main**. Danach geht jede Änderung nach ca. einer Minute
-   automatisch online.
+   dann stimmen die Adressen oben. Die übrigen Felder bleiben, wie Cloudflare sie vorschlägt
+   (Deploy command `npx wrangler deploy`, Path `/`); einen Branch fragt Cloudflare nicht ab – es nimmt
+   automatisch **main**. Danach geht jede Änderung nach ca. einer Minute automatisch online.
 2. **Einmal testen:** `/beamer` am Laptop öffnen, mit dem Handy den QR-Code scannen, abstimmen,
    am Beamer **Umfrage beenden & Ergebnis zeigen** drücken. Danach **Neue Umfrage … →
    Begrüßungsritual neu starten**, damit die Teststimme weg ist.
