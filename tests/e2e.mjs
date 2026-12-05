@@ -71,6 +71,9 @@ try {
   await beamer.keyboard.press('Enter');
   await beamer.waitForFunction(() => /Frage 2/.test(document.querySelector('#schritt').textContent) && !document.querySelector('#offen').hidden);
   assert.match(await beamer.textContent('#frage'), /Wie soll das Begrüßungsritual weitergehen/);
+  assert.deepEqual(await beamer.$$eval('#boptionen .boption', b => b.map(e => e.textContent)),
+    ['Wie bisher: alle 9 Sprachen', 'Kürzer: weniger Sprachen'], 'Antworten müssen am Beamer stehen');
+  await foto(beamer, '05b-beamer-frage2-offen');
   for (const h of [...handys, spaet]) await h.waitForFunction(() => /Frage 2/.test(document.querySelector('#schritt').textContent) && !document.querySelector('#wahl').hidden, null, { timeout: 8000 });
   assert.equal(await handys[0].$$eval('.knopf.an', k => k.length), 0, 'Alte Auswahl darf nicht übernommen werden');
   await foto(handys[0], '06-handy-frage2');
@@ -144,6 +147,8 @@ try {
   await beamer.click('#btnStarten');
   await beamer.waitForFunction(() => /THW/.test(document.querySelector('#frage').textContent) && !document.querySelector('#offen').hidden);
   assert.equal(await beamer.isVisible('#schritt'), false);
+  assert.equal(await beamer.$$eval('#boptionen .boption', b => b.length), 3);
+  await foto(beamer, '12b-beamer-eigene-frage');
   await handys[0].waitForFunction(() => /THW/.test(document.querySelector('#frage').textContent), null, { timeout: 8000 });
   assert.equal(await handys[0].$$eval('.knopf', k => k.length), 3);
   assert.equal(await handys[0].isVisible('#schritt'), false);

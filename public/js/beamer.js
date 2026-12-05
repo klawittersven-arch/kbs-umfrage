@@ -3,7 +3,7 @@
  * Der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
  * Ohne PIN – die SuS bekommen nur den Handy-Link.
  */
-import { balkenZeichnen, el } from './gemeinsam.js';
+import { balkenZeichnen, el, farbe } from './gemeinsam.js';
 
 const $ = s => document.querySelector(s);
 const ABFRAGE = 1500;      // ms
@@ -79,6 +79,7 @@ function anwenden(neu) {
     $('#offen').hidden = false;
     $('#anzahl').textContent = neu.gesamt;
     $('#anzahlText').textContent = neu.gesamt === 1 ? 'Stimme' : 'Stimmen';
+    optionenZeigen(neu);
     ergebnisSchluessel = '';
   } else {
     $('#offen').hidden = true;
@@ -95,6 +96,21 @@ function anwenden(neu) {
     seiteZeigen(neu);
   }
   warOffen = neu.offen;
+}
+
+// Antwortmöglichkeiten während der Abstimmung (ohne Zwischenstand), in denselben Farben wie auf den Handys
+function optionenZeigen(neu) {
+  const box = $('#boptionen');
+  const schluessel = neu.runde + JSON.stringify(neu.optionen);
+  if (box.dataset.k === schluessel) return;
+  box.textContent = '';
+  for (const o of neu.optionen) {
+    const k = el('div', 'boption');
+    k.style.setProperty('--farbe', farbe(neu.optionen, o.id));
+    k.append(el('span', 'punkt'), el('span', null, o.text));
+    box.append(k);
+  }
+  box.dataset.k = schluessel;
 }
 
 // Rechte Spalte beim Ablauf: Gleichstand entscheiden, zur nächsten Frage oder Entscheidung der Klasse
