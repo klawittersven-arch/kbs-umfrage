@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Sven Klawitter">
+  <meta name="robots" content="noindex">
+  <title>KBS Umfrage – Beamer</title>
+  <link rel="icon" type="image/png" href="img/kbs-logo.png">
+  <link rel="stylesheet" href="css/umfrage.css">
+  <script src="vendor/qrcode.min.js"></script>
+</head>
+<body class="beamer">
+  <header class="bkopf">
+    <img class="logo" src="img/kbs-logo.png" alt="">
+    <span class="kbs">KBS · UMFRAGE</span>
+    <span class="sp"></span>
+    <button id="btnVoll" class="leise" type="button" title="Vollbild (F)">⛶ Vollbild</button>
+  </header>
+
+  <h1 id="frage" class="bfrage">Verbinde …</h1>
+
+  <!-- Während der Umfrage -->
+  <main id="offen" class="boffen" hidden>
+    <div class="qrkarte">
+      <div id="qr" class="qr"></div>
+      <div class="qrtext">Scannen und abstimmen</div>
+      <div id="url" class="url"></div>
+    </div>
+    <div class="zaehler">
+      <div id="anzahl" class="anzahl">0</div>
+      <div id="anzahlText" class="anzahltext">Stimmen</div>
+      <button id="btnBeenden" class="gross" type="button">Umfrage beenden &amp; Ergebnis zeigen</button>
+      <div class="taste">oder Taste <kbd>Enter</kbd></div>
+    </div>
+  </main>
+
+  <!-- Ergebnis -->
+  <main id="ergebnis" class="bergebnis" hidden>
+    <div id="bbalken" class="balken gross"></div>
+    <p id="bgleich" class="gleich" hidden>Gleichstand!</p>
+    <p id="bkeine" class="keine" hidden>Es wurden keine Stimmen abgegeben.</p>
+    <p id="bgesamt" class="gesamt"></p>
+    <div class="aktionen">
+      <button id="btnWeiter" type="button">Weiter abstimmen</button>
+      <button id="btnNeu" type="button">Neue Umfrage …</button>
+    </div>
+  </main>
+
+  <p id="bnetz" class="netz" hidden role="alert">Keine Verbindung zum Server – neuer Versuch läuft …</p>
+
+  <!-- Neue Umfrage -->
+  <dialog id="neuDialog" class="dialog">
+    <form id="neuForm" method="dialog" autocomplete="off">
+      <h2>Neue Umfrage</h2>
+      <label for="neuFrage">Frage</label>
+      <input id="neuFrage" maxlength="160" required>
+      <label>Antworten (2 bis 6, leere Felder werden weggelassen)</label>
+      <div id="neuOptionen" class="neuoptionen"></div>
+      <p class="hinweis">Die Stimmen der bisherigen Umfrage werden dabei gelöscht.</p>
+      <p id="neuMsg" class="msg" role="alert"></p>
+      <div class="aktionen">
+        <button id="btnStandard" class="leise" type="button">Begrüßungsritual (Ja/Nein)</button>
+        <span class="sp"></span>
+        <button id="btnAbbrechen" class="leise" type="button">Abbrechen</button>
+        <button id="btnStarten" type="submit">Neue Umfrage starten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="bfuss">Tasten: <kbd>Enter</kbd> beenden · <kbd>N</kbd> neue Umfrage · <kbd>F</kbd> Vollbild</footer>
+  <script type="module" src="js/beamer.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  // Cloudflare-Konfiguration: Seiten (Ordner public/) + Umfrage-Dienst mit Speicher
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kbs-umfrage",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "UMFRAGE", "class_name": "Umfrage" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Umfrage"] }]
+}

@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+tests/ergebnisse/
+tests/node_modules/

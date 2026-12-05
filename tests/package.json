@@ -1,0 +1,10 @@
+{
+  "name": "kbs-umfrage-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test logik.test.mjs",
+    "server": "node server-lokal.mjs 8788",
+    "e2e": "node e2e.mjs http://127.0.0.1:8788"
+  }
+}

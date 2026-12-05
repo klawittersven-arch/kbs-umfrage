@@ -1,0 +1,151 @@
+/* KBS Umfrage – Farben wie beim Begrüßungsritual */
+:root {
+  --cream: #FBF4E6;
+  --sand: #EFE4D2;
+  --line: #E8D9C2;
+  --ink: #1E1A16;
+  --muted: #6B5E52;
+  --blue: #1E5B85;
+  --blue-d: #143F5E;
+  --ok: #2E7D4F;
+  --bad: #B3261E;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { touch-action: manipulation; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.logo { border-radius: 10px; background: #fff; padding: 3px; flex: none; }
+.kbs { color: var(--muted); font-weight: 700; letter-spacing: .18em; font-size: 13px; }
+.netz {
+  background: var(--bad); color: #fff; border-radius: 10px; padding: 10px 14px; font-weight: 600;
+}
+kbd {
+  display: inline-block; min-width: 26px; text-align: center; border: 1px solid #cdbfa9;
+  border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; background: #fff;
+  font-family: inherit; font-size: .9em; color: var(--ink);
+}
+
+/* ---------- Ergebnis-Balken (Handy und Beamer) ---------- */
+.balken { display: grid; gap: 16px; margin: 8px 0 12px; }
+.zeile { --farbe: var(--blue); }
+.zeilenkopf { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.antwort { font-weight: 700; }
+.zahl { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spur { background: var(--sand); border-radius: 999px; height: 22px; overflow: hidden; }
+.fuellung { background: var(--farbe); height: 100%; width: 0; border-radius: 999px; transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
+.zeile.vorne .antwort::after { content: "  ✓ Mehrheit"; color: var(--farbe); font-weight: 800; }
+.zeile.vorne .zahl { color: var(--ink); font-weight: 700; }
+.gleich { font-weight: 800; color: var(--blue-d); }
+@media (prefers-reduced-motion: reduce) { .fuellung { transition: none; } }
+
+/* ---------- Handy ---------- */
+body.handy {
+  font-size: 17px; line-height: 1.35;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  max-width: 560px; margin: 0 auto;
+  -webkit-user-select: none; user-select: none;
+}
+.handy .kopf { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
+.handy .logo { width: 40px; height: 40px; }
+.handy .frage { font-size: 25px; line-height: 1.2; margin: 0 0 18px; color: var(--blue-d); }
+.knoepfe { display: grid; gap: 14px; }
+.knopf {
+  --farbe: var(--blue);
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px;
+  padding: 14px 18px; text-align: left; font-size: 22px; font-weight: 700;
+  background: #fff; color: var(--ink); border: 3px solid var(--farbe); border-radius: 18px;
+  box-shadow: 0 2px 6px rgba(60,40,20,.08); transition: background .15s, opacity .15s, transform .1s;
+}
+.knopf:active { transform: scale(.98); }
+.knopf .haken {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--farbe);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 20px; color: transparent;
+}
+.knopf.an { background: var(--farbe); color: #fff; }
+.knopf.an .haken { background: #fff; border-color: #fff; color: var(--farbe); }
+.knopf.aus { opacity: .55; }
+.status { margin: 16px 2px 4px; color: var(--muted); min-height: 2.7em; }
+.status.ok { color: var(--ok); font-weight: 600; }
+.klein { color: var(--muted); font-size: 14px; margin: 4px 2px; }
+.beendet { font-weight: 700; color: var(--muted); margin: 0 0 10px; }
+.deine { margin-top: 14px; font-weight: 600; }
+.laden { color: var(--muted); text-align: center; margin-top: 40px; }
+.schlaf { text-align: center; margin-top: 18px; }
+.schlaf button {
+  background: var(--blue); color: #fff; border: none; border-radius: 12px; padding: 12px 20px; font-weight: 700;
+}
+.credit { color: #a89886; font-size: 12px; text-align: center; margin-top: 36px; }
+
+/* ---------- Beamer ---------- */
+body.beamer {
+  min-height: 100vh; display: flex; flex-direction: column;
+  padding: 2.5vh 4vw 6vh; font-size: clamp(16px, 1.4vw, 26px);
+}
+.bkopf { display: flex; align-items: center; gap: 14px; }
+.beamer .logo { width: 48px; height: 48px; }
+.beamer .kbs { font-size: clamp(13px, 1vw, 18px); }
+.sp { flex: 1; }
+.leise { background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; color: var(--muted); }
+.leise:hover { background: #fff; color: var(--ink); }
+.bfrage {
+  font-size: clamp(30px, 3.8vw, 72px); line-height: 1.15; margin: 3vh 0 4vh; color: var(--blue-d); font-weight: 800;
+}
+.boffen { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: center; }
+.qrkarte {
+  background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 2.5vh;
+  box-shadow: 0 4px 18px rgba(60,40,20,.08); text-align: center;
+}
+.qr { width: min(44vh, 34vw); height: min(44vh, 34vw); margin: 0 auto; }
+.qr img, .qr canvas { width: 100% !important; height: 100% !important; image-rendering: pixelated; }
+.qrtext { margin-top: 1.6vh; font-weight: 700; font-size: 1.2em; }
+.url { color: var(--muted); }
+.zaehler { text-align: center; }
+.anzahl { font-size: clamp(90px, 16vh, 220px); font-weight: 800; line-height: 1; color: var(--blue); font-variant-numeric: tabular-nums; }
+.anzahltext { font-size: 1.6em; color: var(--muted); margin-bottom: 5vh; }
+button.gross, .bergebnis .aktionen button, .dialog button[type=submit] {
+  background: var(--blue); color: #fff; border: none; border-radius: 16px; font-weight: 700;
+  box-shadow: 0 4px 14px rgba(30,91,133,.3);
+}
+button.gross { padding: 2.2vh 3vw; font-size: 1.35em; }
+button.gross:hover, .bergebnis .aktionen button:hover { background: var(--blue-d); }
+.taste { margin-top: 1.4vh; color: var(--muted); }
+.bergebnis { flex: 1; max-width: 1400px; width: 100%; }
+.balken.gross { gap: 4.5vh; margin-top: 1vh; }
+.balken.gross .zeilenkopf { margin-bottom: 1.2vh; }
+.balken.gross .antwort { font-size: 2em; }
+.balken.gross .zahl { font-size: 1.7em; }
+.balken.gross .spur { height: 7vh; }
+.bergebnis .gleich, .bergebnis .keine { font-size: 1.6em; margin: 3vh 0 0; }
+.keine { color: var(--muted); }
+.gesamt { color: var(--muted); font-size: 1.2em; margin: 3vh 0 0; }
+.aktionen { display: flex; gap: 14px; align-items: center; margin-top: 4vh; flex-wrap: wrap; }
+.bergebnis .aktionen button { padding: 1.4vh 2vw; font-size: 1em; }
+.bergebnis .aktionen #btnWeiter { background: #fff; color: var(--blue); border: 2px solid var(--blue); box-shadow: none; }
+.bfuss { position: fixed; left: 0; right: 0; bottom: 1.2vh; text-align: center; color: #a89886; font-size: 14px; }
+.beamer .netz { position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); }
+
+/* ---------- Dialog „Neue Umfrage“ ---------- */
+.dialog {
+  border: none; border-radius: 20px; padding: 26px 30px; width: min(720px, 92vw);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3); color: var(--ink); font-size: 17px;
+}
+.dialog::backdrop { background: rgba(20,15,10,.45); }
+.dialog h2 { margin: 0 0 14px; color: var(--blue-d); }
+.dialog label { display: block; font-weight: 600; margin: 12px 0 6px; }
+.dialog input {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; color: var(--ink);
+}
+.neuoptionen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.hinweis { color: var(--muted); font-size: 15px; margin: 14px 0 0; }
+.msg { color: var(--bad); font-weight: 600; min-height: 1.2em; margin: 8px 0 0; }
+.dialog .aktionen { margin-top: 16px; }
+.dialog button { border-radius: 12px; padding: 10px 18px; }
+.dialog button[type=submit] { box-shadow: none; }

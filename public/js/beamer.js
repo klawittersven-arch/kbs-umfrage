@@ -1,0 +1,178 @@
+/*
+ * Beamer-Seite (Lehrkraft): QR-Code, Zahl der Stimmen, Knopf „Umfrage beenden & Ergebnis zeigen“.
+ * Der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
+ * Ohne PIN – die SuS bekommen nur den Handy-Link.
+ */
+import { STANDARD } from './standard.js';
+import { balkenZeichnen } from './gemeinsam.js';
+
+const $ = s => document.querySelector(s);
+const ABFRAGE = 1500;      // ms
+const MAX_OPTIONEN = 6;
+
+let stand = null;
+let timer = null;
+let fehlerSeit = 0;
+let ergebnisSchluessel = '';
+let warOffen = null;
+let beschaeftigt = false;
+
+/* ---------- Verbindung ---------- */
+
+async function laden() {
+  clearTimeout(timer);
+  try {
+    const r = await fetch('/api/beamer', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    netz(true);
+    anwenden(await r.json());
+  } catch (e) {
+    netz(false);
+  }
+  if (!document.hidden) timer = setTimeout(laden, ABFRAGE);
+}
+
+async function aktion(name, daten = {}) {
+  if (beschaeftigt) return null;
+  beschaeftigt = true;
+  knoepfeSperren(true);
+  try {
+    const r = await fetch('/api/lehrer', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ aktion: name, ...daten }),
+    });
+    const d = await r.json();
+    netz(true);
+    if (r.ok) anwenden(d);
+    else if (d.stand) anwenden(d.stand);
+    return r.ok ? { ok: true } : { ok: false, fehler: d.fehler };
+  } catch (e) {
+    netz(false);
+    return { ok: false, fehler: 'netz' };
+  } finally {
+    beschaeftigt = false;
+    knoepfeSperren(false);
+  }
+}
+
+function knoepfeSperren(an) {
+  for (const id of ['#btnBeenden', '#btnWeiter', '#btnNeu', '#btnStarten']) $(id).disabled = an;
+}
+
+function netz(ok) {
+  if (ok) { fehlerSeit = 0; $('#bnetz').hidden = true; return; }
+  if (!fehlerSeit) fehlerSeit = Date.now();
+  $('#bnetz').hidden = Date.now() - fehlerSeit < 3000;
+}
+
+/* ---------- Anzeige ---------- */
+
+function anwenden(neu) {
+  stand = neu;
+  $('#frage').textContent = neu.frage;
+
+  if (neu.offen) {
+    $('#ergebnis').hidden = true;
+    $('#offen').hidden = false;
+    $('#anzahl').textContent = neu.gesamt;
+    $('#anzahlText').textContent = neu.gesamt === 1 ? 'Stimme' : 'Stimmen';
+    ergebnisSchluessel = '';
+  } else {
+    $('#offen').hidden = true;
+    $('#ergebnis').hidden = false;
+    const key = neu.runde + JSON.stringify(neu.ergebnis);
+    if (key !== ergebnisSchluessel) {
+      // Balken wachsen sichtbar, wenn die Umfrage gerade beendet wurde
+      balkenZeichnen($('#bbalken'), neu.optionen, neu.ergebnis, neu.vorne, warOffen !== false || !ergebnisSchluessel);
+      ergebnisSchluessel = key;
+    }
+    $('#bgleich').hidden = !(neu.vorne.length > 1);
+    $('#bkeine').hidden = neu.gesamt > 0;
+    $('#bgesamt').textContent = neu.gesamt === 1 ? '1 Stimme' : `${neu.gesamt} Stimmen`;
+  }
+  warOffen = neu.offen;
+}
+
+function beenden() {
+  if (stand && stand.offen) aktion('beenden');
+}
+
+/* ---------- Neue Umfrage ---------- */
+
+function dialogFuellen(frage, optionen) {
+  $('#neuFrage').value = frage;
+  const box = $('#neuOptionen');
+  box.textContent = '';
+  for (let i = 0; i < MAX_OPTIONEN; i++) {
+    const inp = document.createElement('input');
+    inp.maxLength = 60;
+    inp.placeholder = i < 2 ? `Antwort ${i + 1}` : `Antwort ${i + 1} (freiwillig)`;
+    inp.value = optionen[i] || '';
+    box.append(inp);
+  }
+  $('#neuMsg').textContent = '';
+}
+
+function neuDialog() {
+  if ($('#neuDialog').open) return;
+  dialogFuellen(stand ? stand.frage : STANDARD.frage, stand ? stand.optionen.map(o => o.text) : STANDARD.optionen);
+  $('#neuDialog').showModal();
+  $('#neuFrage').focus();
+}
+
+$('#neuForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const frage = $('#neuFrage').value;
+  const optionen = [...$('#neuOptionen').querySelectorAll('input')].map(i => i.value).filter(v => v.trim());
+  if (!frage.trim()) { $('#neuMsg').textContent = 'Bitte eine Frage eingeben.'; return; }
+  if (optionen.length < 2) { $('#neuMsg').textContent = 'Bitte mindestens zwei Antworten eingeben.'; return; }
+  const r = await aktion('neu', { frage, optionen });
+  if (r && r.ok) $('#neuDialog').close();
+  else $('#neuMsg').textContent = r && r.fehler === 'optionen'
+    ? 'Bitte mindestens zwei verschiedene Antworten eingeben.'
+    : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+});
+
+$('#btnStandard').addEventListener('click', () => dialogFuellen(STANDARD.frage, STANDARD.optionen));
+$('#btnAbbrechen').addEventListener('click', () => $('#neuDialog').close());
+
+/* ---------- Knöpfe & Tasten ---------- */
+
+$('#btnBeenden').addEventListener('click', beenden);
+$('#btnWeiter').addEventListener('click', () => aktion('fortsetzen'));
+$('#btnNeu').addEventListener('click', neuDialog);
+$('#btnVoll').addEventListener('click', vollbild);
+
+function vollbild() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+document.addEventListener('keydown', e => {
+  if ($('#neuDialog').open || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'enter') { e.preventDefault(); beenden(); }
+  else if (k === 'n') { e.preventDefault(); neuDialog(); }
+  else if (k === 'f') vollbild();
+});
+
+/* ---------- QR-Code & Start ---------- */
+
+function qr() {
+  const url = location.origin + '/';
+  $('#url').textContent = location.host;
+  const box = $('#qr');
+  if (typeof QRCode === 'undefined') { box.textContent = url; return; }
+  new QRCode(box, { text: url, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M });
+}
+
+// Bildschirm am Beamer-Laptop nicht abschalten lassen
+async function wachHalten() {
+  try { if ('wakeLock' in navigator && !document.hidden) await navigator.wakeLock.request('screen'); } catch (e) { /* egal */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wachHalten(); laden(); } else clearTimeout(timer); });
+
+qr();
+wachHalten();
+laden();
