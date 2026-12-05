@@ -148,7 +148,17 @@ export function entscheidungsStand(z) {
 function verlaufEintrag(z, id) {
   const a = auszaehlen(z);
   const opt = z.optionen.find(o => o.id === id);
-  return { kurz: z.kurz, frage: z.frage, antwort: opt.text, stimmen: a.ergebnis.find(e => e.id === id).stimmen, gesamt: a.gesamt };
+  return {
+    kurz: z.kurz,
+    frage: z.frage,
+    antwort: opt.text,
+    stimmen: a.ergebnis.find(e => e.id === id).stimmen,
+    gesamt: a.gesamt,
+    // vollständiges Ergebnis (für die Zusammenfassung am Ende)
+    ergebnis: a.ergebnis.map(e => ({ id: e.id, text: e.text, stimmen: e.stimmen, prozent: e.prozent })),
+    gewaehlt: id,
+    lehrkraft: a.vorne.length !== 1,     // Gleichstand oder keine Stimmen: von der Lehrkraft entschieden
+  };
 }
 
 // Verlauf inkl. der aktuellen Frage, wenn sie entschieden ist (für die Zusammenfassung)

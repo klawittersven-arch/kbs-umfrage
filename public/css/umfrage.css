@@ -200,3 +200,29 @@ button.gross:hover, .bergebnis .aktionen button:hover { background: var(--blue-d
 #sWeiter { text-align: center; }
 #sWeiter .sentschieden { text-align: left; }
 .seite .verlauf { gap: 2.2vh; font-size: 1.15em; }
+
+/* ---------- Letzter Bildschirm: Entscheidung der Klasse ---------- */
+.bergebnis.abschluss { display: flex; flex-direction: column; align-items: stretch; gap: 2.5vh; max-width: 1500px; }
+.bergebnis.abschluss .seite { order: 1; padding: 2.5vh 2.2vw; }
+.bergebnis.abschluss .links { order: 2; }
+.bergebnis.abschluss #bbalken, .bergebnis.abschluss #bgleich,
+.bergebnis.abschluss #bkeine, .bergebnis.abschluss #bgesamt { display: none !important; }
+.bergebnis.abschluss .aktionen { margin-top: 0; }
+.abschlussliste { list-style: none; margin: 0; padding: 0; counter-reset: a; display: grid; gap: 2.6vh; }
+.abschnitt { counter-increment: a; position: relative; padding-left: 3.2em; }
+.abschnitt::before {
+  content: counter(a); position: absolute; left: 0; top: 0; width: 2em; height: 2em; border-radius: 50%;
+  background: var(--blue); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+.akopf { display: flex; align-items: baseline; gap: 1em; margin-bottom: .8vh; }
+.afrage { font-weight: 800; font-size: 1.4em; color: var(--blue-d); }
+.agesamt { color: var(--muted); white-space: nowrap; }
+.atabelle { display: grid; gap: .7vh; }
+.azeile { --farbe: var(--blue); font-size: 1.2em; display: grid; grid-template-columns: 1.4em minmax(12em, 22em) 1fr 7.5em; align-items: center; gap: .9em; color: var(--muted); }
+.azeile.gewaehlt { color: var(--ink); font-weight: 800; }
+.ahaken { color: var(--ok); font-weight: 900; font-size: 1.2em; text-align: center; }
+.aspur { background: var(--sand); border-radius: 999px; height: 2.4vh; overflow: hidden; }
+.afuellung { background: var(--farbe); height: 100%; border-radius: 999px; opacity: .45; }
+.azeile.gewaehlt .afuellung { opacity: 1; }
+.azahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ahinweis { margin-top: .6vh; color: var(--blue-d); font-weight: 700; font-size: .9em; }

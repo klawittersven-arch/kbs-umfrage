@@ -134,6 +134,11 @@ test('Ablauf: Ja → wie bisher', () => {
   assert.equal(b.ablauf.fertig, true);
   assert.deepEqual(b.ablauf.verlauf.map(v => [v.antwort, v.stimmen, v.gesamt]),
     [['Ja, weitermachen', 14, 20], ['Wie bisher: alle 9 Sprachen', 12, 20]]);
+  // Vollständiges Ergebnis je Frage für die Zusammenfassung
+  assert.deepEqual(b.ablauf.verlauf[0].ergebnis.map(e => [e.text, e.stimmen, e.prozent]),
+    [['Ja, weitermachen', 14, 70], ['Nein, lieber aufhören', 6, 30]]);
+  assert.equal(b.ablauf.verlauf[0].gewaehlt, 'a');
+  assert.equal(b.ablauf.verlauf[0].lehrkraft, false);
 });
 
 test('Ablauf: Ja → kürzer → 3 Sprachen', () => {
@@ -164,6 +169,7 @@ test('Ablauf: Gleichstand – die Lehrkraft entscheidet', () => {
   L.lehrerAktion(z, 'entscheiden', { wahl: 'a' }, 3, rid);
   b = L.beamerAnsicht(z);
   assert.equal(b.ablauf.gewonnen, 'a');
+  assert.equal(b.ablauf.verlauf[0].lehrkraft, true);
   assert.equal(b.ablauf.weiter, 'umfang');
   // Wieder öffnen setzt die Entscheidung zurück
   L.lehrerAktion(z, 'fortsetzen', {}, 4, rid);

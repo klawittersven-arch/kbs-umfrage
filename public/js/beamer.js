@@ -3,7 +3,8 @@
  * Der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
  * Ohne PIN – die SuS bekommen nur den Handy-Link.
  */
-import { balkenZeichnen, el, farbe } from './gemeinsam.js';
+import { balkenZeichnen, el, farbe, FARBEN } from './gemeinsam.js';
+const FARBEN_ABSCHLUSS = FARBEN;
 
 const $ = s => document.querySelector(s);
 const ABFRAGE = 1500;      // ms
@@ -144,16 +145,50 @@ function seiteZeigen(neu) {
   }
 
   $('#sFertig').hidden = !a.fertig;
-  if (a.fertig) {
-    const ol = $('#sVerlauf');
-    ol.textContent = '';
-    for (const v of a.verlauf) {
-      const li = el('li');
-      li.append(el('span', 'vfrage', v.kurz), el('span', 'vantwort', v.antwort),
-        el('span', 'vzahl', v.gesamt ? `${v.stimmen} von ${v.gesamt} Stimmen` : 'ohne Stimmen'));
-      ol.append(li);
-    }
+  $('#ergebnis').classList.toggle('abschluss', !!a.fertig);
+  if (a.fertig) abschlussZeigen(neu);
+}
+
+// Letzter Bildschirm: alle Fragen mit vollständigem Ergebnis (gut als Bildschirmfoto)
+function abschlussZeigen(neu) {
+  const a = neu.ablauf;
+  $('#frage').textContent = `${a.name}: Entscheidung der Klasse`;
+  $('#schritt').hidden = false;
+  $('#schritt').textContent = 'Umfrage vom ' + datum(neu.beendet || Date.now());
+  const ol = $('#sVerlauf');
+  const schluessel = JSON.stringify(a.verlauf);
+  if (ol.dataset.k === schluessel) return;
+  ol.textContent = '';
+  for (const v of a.verlauf) {
+    const li = el('li', 'abschnitt');
+    const kopf = el('div', 'akopf');
+    kopf.append(el('span', 'afrage', v.frage), el('span', 'agesamt', v.gesamt === 1 ? '1 Stimme' : `${v.gesamt} Stimmen`));
+    li.append(kopf);
+    const zeilen = v.ergebnis || [{ id: 'x', text: v.antwort, stimmen: v.stimmen, prozent: v.gesamt ? Math.round(v.stimmen / v.gesamt * 100) : 0 }];
+    const tabelle = el('div', 'atabelle');
+    zeilen.forEach((e, i) => {
+      const gewaehlt = v.gewaehlt ? e.id === v.gewaehlt : e.text === v.antwort;
+      const zeile = el('div', 'azeile' + (gewaehlt ? ' gewaehlt' : ''));
+      zeile.style.setProperty('--farbe', FARBEN_ABSCHLUSS[i % FARBEN_ABSCHLUSS.length]);
+      const spur = el('div', 'aspur');
+      const f = el('div', 'afuellung');
+      f.style.width = e.prozent + '%';
+      spur.append(f);
+      zeile.append(el('span', 'ahaken', gewaehlt ? '✓' : ''), el('span', 'atext', e.text), spur,
+        el('span', 'azahl', `${e.stimmen} (${e.prozent} %)`));
+      tabelle.append(zeile);
+    });
+    li.append(tabelle);
+    if (v.lehrkraft) li.append(el('div', 'ahinweis', v.gesamt ? 'Gleichstand – von der Lehrkraft entschieden' : 'Keine Stimmen – von der Lehrkraft entschieden'));
+    ol.append(li);
   }
+  ol.dataset.k = schluessel;
+}
+
+function datum(ms) {
+  const d = new Date(ms);
+  return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) +
+    ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 }
 
 function naechsteFrage() {

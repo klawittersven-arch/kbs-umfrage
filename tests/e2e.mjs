@@ -112,7 +112,7 @@ try {
   await beamer.waitForSelector('#sFertig:not([hidden])');
   await warte(1600);
   await foto(beamer, '09-beamer-entscheidung');
-  const verlauf = await beamer.$$eval('#sVerlauf li .vantwort', v => v.map(e => e.textContent));
+  const verlauf = await beamer.$$eval('#sVerlauf .azeile.gewaehlt .atext', v => v.map(e => e.textContent));
   assert.deepEqual(verlauf, ['Ja, weitermachen', 'Kürzer: weniger Sprachen', '3 zufällig ausgewählte Sprachen']);
   for (const h of handys) await h.waitForSelector('#fertig:not([hidden])', { timeout: 8000 });
   await warte(1500);
@@ -132,7 +132,7 @@ try {
   await beamer.waitForSelector('#sGleich:not([hidden]) .wahlknopf');
   await beamer.click('#sWahl .wahlknopf:nth-child(2)');      // „Nein, lieber aufhören“
   await beamer.waitForSelector('#sFertig:not([hidden])');
-  assert.deepEqual(await beamer.$$eval('#sVerlauf li .vantwort', v => v.map(e => e.textContent)), ['Nein, lieber aufhören']);
+  assert.deepEqual(await beamer.$$eval('#sVerlauf .azeile.gewaehlt .atext', v => v.map(e => e.textContent)), ['Nein, lieber aufhören']);
   await foto(beamer, '11-beamer-nein');
 
   // ---------- Eigene einzelne Frage ----------
