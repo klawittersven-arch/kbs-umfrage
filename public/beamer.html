@@ -18,6 +18,7 @@
     <button id="btnVoll" class="leise" type="button" title="Vollbild (F)">⛶ Vollbild</button>
   </header>
 
+  <div id="schritt" class="schritt" hidden></div>
   <h1 id="frage" class="bfrage">Verbinde …</h1>
 
   <!-- Während der Umfrage -->
@@ -37,14 +38,32 @@
 
   <!-- Ergebnis -->
   <main id="ergebnis" class="bergebnis" hidden>
-    <div id="bbalken" class="balken gross"></div>
-    <p id="bgleich" class="gleich" hidden>Gleichstand!</p>
-    <p id="bkeine" class="keine" hidden>Es wurden keine Stimmen abgegeben.</p>
-    <p id="bgesamt" class="gesamt"></p>
-    <div class="aktionen">
-      <button id="btnWeiter" type="button">Weiter abstimmen</button>
-      <button id="btnNeu" type="button">Neue Umfrage …</button>
+    <div class="links">
+      <div id="bbalken" class="balken gross"></div>
+      <p id="bgleich" class="gleich" hidden>Gleichstand!</p>
+      <p id="bkeine" class="keine" hidden>Es wurden keine Stimmen abgegeben.</p>
+      <p id="bgesamt" class="gesamt"></p>
+      <div class="aktionen">
+        <button id="btnWeiter" type="button">Wieder öffnen</button>
+        <button id="btnNeu" type="button">Neue Umfrage …</button>
+      </div>
     </div>
+    <!-- Nur beim Ablauf mit Folgefragen -->
+    <aside id="seite" class="seite" hidden>
+      <div id="sGleich" hidden>
+        <h3>Gleichstand – Sie entscheiden:</h3>
+        <div id="sWahl" class="wahlknoepfe"></div>
+      </div>
+      <div id="sWeiter" hidden>
+        <p id="sWeiterText" class="sentschieden"></p>
+        <button id="btnNaechste" class="gross" type="button">Weiter zur nächsten Frage →</button>
+        <div class="taste">oder Taste <kbd>Enter</kbd></div>
+      </div>
+      <div id="sFertig" hidden>
+        <h3>Entscheidung der Klasse</h3>
+        <ol id="sVerlauf" class="verlauf"></ol>
+      </div>
+    </aside>
   </main>
 
   <p id="bnetz" class="netz" hidden role="alert">Keine Verbindung zum Server – neuer Versuch läuft …</p>
@@ -54,13 +73,13 @@
     <form id="neuForm" method="dialog" autocomplete="off">
       <h2>Neue Umfrage</h2>
       <label for="neuFrage">Frage</label>
-      <input id="neuFrage" maxlength="160" required>
+      <input id="neuFrage" maxlength="160">
       <label>Antworten (2 bis 6, leere Felder werden weggelassen)</label>
       <div id="neuOptionen" class="neuoptionen"></div>
       <p class="hinweis">Die Stimmen der bisherigen Umfrage werden dabei gelöscht.</p>
       <p id="neuMsg" class="msg" role="alert"></p>
       <div class="aktionen">
-        <button id="btnStandard" class="leise" type="button">Begrüßungsritual (Ja/Nein)</button>
+        <button id="btnStandard" class="leise" type="button">Begrüßungsritual neu starten</button>
         <span class="sp"></span>
         <button id="btnAbbrechen" class="leise" type="button">Abbrechen</button>
         <button id="btnStarten" type="submit">Neue Umfrage starten</button>
@@ -68,7 +87,7 @@
     </form>
   </dialog>
 
-  <footer class="bfuss">Tasten: <kbd>Enter</kbd> beenden · <kbd>N</kbd> neue Umfrage · <kbd>F</kbd> Vollbild</footer>
+  <footer class="bfuss">Tasten: <kbd>Enter</kbd> beenden bzw. nächste Frage · <kbd>N</kbd> neue Umfrage · <kbd>F</kbd> Vollbild</footer>
   <script type="module" src="js/beamer.js"></script>
 </body>
 </html>

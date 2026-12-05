@@ -64,7 +64,9 @@ function planen() {
     $('#schlaf').hidden = false;
     return;
   }
-  timer = setTimeout(laden, stand && !stand.offen ? ABFRAGE_SONST : ABFRAGE_OFFEN);
+  // Nach dem Beenden seltener fragen – außer es kann noch eine Folgefrage kommen
+  const ruhig = stand && !stand.offen && !(stand.ablauf && !stand.ablauf.fertig);
+  timer = setTimeout(laden, ruhig ? ABFRAGE_SONST : ABFRAGE_OFFEN);
 }
 
 function netz(ok) {
@@ -116,6 +118,8 @@ function zeigen(meldung) {
   if (!stand) return;
   $('#laden').hidden = true;
   $('#frage').textContent = stand.frage;
+  $('#schritt').hidden = !stand.nummer;
+  if (stand.nummer) $('#schritt').textContent = 'Frage ' + stand.nummer;
   document.title = 'KBS Umfrage – ' + stand.frage;
 
   if (stand.offen) {
@@ -163,6 +167,26 @@ function zeigen(meldung) {
   $('#gleich').hidden = !(stand.vorne && stand.vorne.length > 1);
   const meine = stand.optionen.find(o => o.id === stand.meine);
   $('#deine').textContent = meine ? `Ihre Stimme: ${meine.text}` : 'Sie haben nicht abgestimmt.';
+
+  // Ablauf mit Folgefragen
+  const a = stand.ablauf;
+  const text = id => (stand.optionen.find(o => o.id === id) || {}).text || '';
+  $('#beendet').textContent = a && !a.fertig ? 'Abstimmung zu dieser Frage beendet.' : 'Die Umfrage ist beendet.';
+  let hinweis = '';
+  if (a && a.gleichstand && !a.gewonnen) hinweis = 'Gleichstand – Ihre Lehrkraft entscheidet.';
+  else if (a && a.weiter) hinweis = (a.gleichstand ? `Entschieden: „${text(a.gewonnen)}“. ` : '') + 'Gleich kommt die nächste Frage …';
+  $('#hinweis').textContent = hinweis;
+  $('#hinweis').hidden = !hinweis;
+  $('#fertig').hidden = !(a && a.fertig);
+  if (a && a.fertig) {
+    const ol = $('#verlauf');
+    ol.textContent = '';
+    for (const v of a.verlauf) {
+      const li = el('li');
+      li.append(el('span', 'vfrage', v.kurz), el('span', 'vantwort', v.antwort));
+      ol.append(li);
+    }
+  }
 }
 
 function tippen(id) {

@@ -16,6 +16,7 @@
     <div class="kbs">KBS · UMFRAGE</div>
   </header>
 
+  <div id="schritt" class="schritt" hidden></div>
   <h1 id="frage" class="frage"></h1>
 
   <!-- Abstimmen -->
@@ -27,10 +28,15 @@
 
   <!-- Nach dem Beenden -->
   <main id="ende" hidden>
-    <p class="beendet">Die Umfrage ist beendet.</p>
+    <p id="beendet" class="beendet">Die Umfrage ist beendet.</p>
     <div id="balken" class="balken"></div>
     <p id="gleich" class="gleich" hidden>Gleichstand!</p>
     <p id="deine" class="deine"></p>
+    <p id="hinweis" class="hinweis" hidden></p>
+    <div id="fertig" class="fertig" hidden>
+      <h2>Entscheidung der Klasse</h2>
+      <ol id="verlauf" class="verlauf"></ol>
+    </div>
   </main>
 
   <p id="laden" class="laden">Verbinde …</p>

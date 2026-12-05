@@ -3,8 +3,7 @@
  * Der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
  * Ohne PIN – die SuS bekommen nur den Handy-Link.
  */
-import { STANDARD } from './standard.js';
-import { balkenZeichnen } from './gemeinsam.js';
+import { balkenZeichnen, el } from './gemeinsam.js';
 
 const $ = s => document.querySelector(s);
 const ABFRAGE = 1500;      // ms
@@ -57,7 +56,8 @@ async function aktion(name, daten = {}) {
 }
 
 function knoepfeSperren(an) {
-  for (const id of ['#btnBeenden', '#btnWeiter', '#btnNeu', '#btnStarten']) $(id).disabled = an;
+  for (const id of ['#btnBeenden', '#btnWeiter', '#btnNeu', '#btnStarten', '#btnStandard', '#btnNaechste']) $(id).disabled = an;
+  for (const b of $('#sWahl').children) b.disabled = an;
 }
 
 function netz(ok) {
@@ -71,6 +71,8 @@ function netz(ok) {
 function anwenden(neu) {
   stand = neu;
   $('#frage').textContent = neu.frage;
+  $('#schritt').hidden = !neu.nummer;
+  if (neu.nummer) $('#schritt').textContent = `${neu.ablauf.name} · Frage ${neu.nummer}`;
 
   if (neu.offen) {
     $('#ergebnis').hidden = true;
@@ -90,8 +92,56 @@ function anwenden(neu) {
     $('#bgleich').hidden = !(neu.vorne.length > 1);
     $('#bkeine').hidden = neu.gesamt > 0;
     $('#bgesamt').textContent = neu.gesamt === 1 ? '1 Stimme' : `${neu.gesamt} Stimmen`;
+    seiteZeigen(neu);
   }
   warOffen = neu.offen;
+}
+
+// Rechte Spalte beim Ablauf: Gleichstand entscheiden, zur nächsten Frage oder Entscheidung der Klasse
+function seiteZeigen(neu) {
+  const a = neu.ablauf;
+  const mitSeite = !!(a && 'gewonnen' in a);
+  $('#seite').hidden = !mitSeite;
+  $('#ergebnis').classList.toggle('zweispaltig', mitSeite);
+  if (!mitSeite) return;
+  const text = id => (neu.optionen.find(o => o.id === id) || {}).text || '';
+
+  $('#sGleich').hidden = !(a.gleichstand && !a.gewonnen);
+  if (!$('#sGleich').hidden) {
+    const box = $('#sWahl');
+    const schluessel = neu.runde + a.auswahl.join();
+    if (box.dataset.k !== schluessel) {
+      box.textContent = '';
+      for (const id of a.auswahl) {
+        const b = el('button', 'wahlknopf', text(id));
+        b.type = 'button';
+        b.addEventListener('click', () => aktion('entscheiden', { wahl: id }));
+        box.append(b);
+      }
+      box.dataset.k = schluessel;
+    }
+  }
+
+  $('#sWeiter').hidden = !(a.gewonnen && a.weiter);
+  if (!$('#sWeiter').hidden) {
+    $('#sWeiterText').textContent = (a.gleichstand ? 'Entschieden: ' : 'Mehrheit: ') + '„' + text(a.gewonnen) + '“';
+  }
+
+  $('#sFertig').hidden = !a.fertig;
+  if (a.fertig) {
+    const ol = $('#sVerlauf');
+    ol.textContent = '';
+    for (const v of a.verlauf) {
+      const li = el('li');
+      li.append(el('span', 'vfrage', v.kurz), el('span', 'vantwort', v.antwort),
+        el('span', 'vzahl', v.gesamt ? `${v.stimmen} von ${v.gesamt} Stimmen` : 'ohne Stimmen'));
+      ol.append(li);
+    }
+  }
+}
+
+function naechsteFrage() {
+  if (stand && !stand.offen && stand.ablauf && stand.ablauf.weiter) aktion('weiter', { runde: stand.runde });
 }
 
 function beenden() {
@@ -116,7 +166,7 @@ function dialogFuellen(frage, optionen) {
 
 function neuDialog() {
   if ($('#neuDialog').open) return;
-  dialogFuellen(stand ? stand.frage : STANDARD.frage, stand ? stand.optionen.map(o => o.text) : STANDARD.optionen);
+  dialogFuellen(stand && !stand.ablauf ? stand.frage : '', stand && !stand.ablauf ? stand.optionen.map(o => o.text) : []);
   $('#neuDialog').showModal();
   $('#neuFrage').focus();
 }
@@ -134,7 +184,11 @@ $('#neuForm').addEventListener('submit', async e => {
     : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
 });
 
-$('#btnStandard').addEventListener('click', () => dialogFuellen(STANDARD.frage, STANDARD.optionen));
+$('#btnStandard').addEventListener('click', async () => {
+  const r = await aktion('neu', { ablauf: true });
+  if (r && r.ok) $('#neuDialog').close();
+  else $('#neuMsg').textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+});
 $('#btnAbbrechen').addEventListener('click', () => $('#neuDialog').close());
 
 /* ---------- Knöpfe & Tasten ---------- */
@@ -142,6 +196,7 @@ $('#btnAbbrechen').addEventListener('click', () => $('#neuDialog').close());
 $('#btnBeenden').addEventListener('click', beenden);
 $('#btnWeiter').addEventListener('click', () => aktion('fortsetzen'));
 $('#btnNeu').addEventListener('click', neuDialog);
+$('#btnNaechste').addEventListener('click', naechsteFrage);
 $('#btnVoll').addEventListener('click', vollbild);
 
 function vollbild() {
@@ -152,7 +207,7 @@ function vollbild() {
 document.addEventListener('keydown', e => {
   if ($('#neuDialog').open || e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'enter') { e.preventDefault(); beenden(); }
+  if (k === 'enter') { e.preventDefault(); if (stand && stand.offen) beenden(); else naechsteFrage(); }
   else if (k === 'n') { e.preventDefault(); neuDialog(); }
   else if (k === 'f') vollbild();
 });

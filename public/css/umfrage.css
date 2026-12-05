@@ -41,7 +41,7 @@ kbd {
 .zahl { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .spur { background: var(--sand); border-radius: 999px; height: 22px; overflow: hidden; }
 .fuellung { background: var(--farbe); height: 100%; width: 0; border-radius: 999px; transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
-.zeile.vorne .antwort::after { content: "  ✓ Mehrheit"; color: var(--farbe); font-weight: 800; }
+.zeile.vorne .zahl::before { content: "✓ Mehrheit · "; color: var(--farbe); font-weight: 800; }
 .zeile.vorne .zahl { color: var(--ink); font-weight: 700; }
 .gleich { font-weight: 800; color: var(--blue-d); }
 @media (prefers-reduced-motion: reduce) { .fuellung { transition: none; } }
@@ -149,3 +149,45 @@ button.gross:hover, .bergebnis .aktionen button:hover { background: var(--blue-d
 .dialog .aktionen { margin-top: 16px; }
 .dialog button { border-radius: 12px; padding: 10px 18px; }
 .dialog button[type=submit] { box-shadow: none; }
+
+/* ---------- Ablauf mit Folgefragen ---------- */
+.schritt {
+  display: inline-block; background: #fff; border: 1px solid var(--line); color: var(--caramel-d, #8F5528);
+  border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 14px; margin-bottom: 8px;
+}
+.handy .hinweis { margin-top: 12px; font-weight: 700; color: var(--blue-d); }
+.verlauf { margin: 0; padding: 0; list-style: none; counter-reset: v; display: grid; gap: 10px; }
+.verlauf li { counter-increment: v; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; }
+.verlauf li::before {
+  content: counter(v); grid-row: span 3; align-self: start; width: 1.8em; height: 1.8em; border-radius: 50%;
+  background: var(--blue); color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.vfrage { color: var(--muted); font-size: .9em; }
+.vantwort { font-weight: 800; }
+.vzahl { color: var(--muted); font-size: .85em; }
+.handy .fertig {
+  margin-top: 18px; background: #fff; border: 2px solid var(--blue); border-radius: 16px; padding: 14px 16px;
+}
+.handy .fertig h2 { margin: 0 0 10px; font-size: 18px; color: var(--blue-d); }
+
+.beamer .schritt { font-size: clamp(14px, 1.1vw, 20px); margin: 2.5vh 0 0; align-self: flex-start; }
+.beamer .schritt:not([hidden]) + .bfrage { margin-top: 1.2vh; }
+.bergebnis.zweispaltig { display: grid; grid-template-columns: 1.35fr 1fr; gap: 4vw; align-items: start; max-width: none; }
+.bergebnis.zweispaltig .balken.gross .antwort { font-size: 1.6em; }
+.bergebnis.zweispaltig .balken.gross .zahl { font-size: 1.4em; }
+.bergebnis.zweispaltig .balken.gross .spur { height: 5.5vh; }
+.seite {
+  background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 3vh 2vw;
+  box-shadow: 0 4px 18px rgba(60,40,20,.08);
+}
+.seite h3 { margin: 0 0 2vh; font-size: 1.5em; color: var(--blue-d); }
+.wahlknoepfe { display: grid; gap: 1.4vh; }
+.wahlknopf {
+  background: #fff; color: var(--blue-d); border: 2px solid var(--blue); border-radius: 14px;
+  padding: 1.6vh 1.4vw; font-size: 1.2em; font-weight: 700; text-align: left;
+}
+.wahlknopf:hover { background: var(--blue); color: #fff; }
+.sentschieden { font-size: 1.4em; font-weight: 700; margin: 0 0 3vh; }
+#sWeiter { text-align: center; }
+#sWeiter .sentschieden { text-align: left; }
+.seite .verlauf { gap: 2.2vh; font-size: 1.15em; }
