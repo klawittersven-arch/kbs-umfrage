@@ -2,27 +2,31 @@
  * Regeln der Umfrage – ohne Cloudflare testbar (tests/logik.test.mjs).
  *
  * Zwei Arten:
- *  - Ablauf (Vorgabe aus public/js/standard.js): mehrere Fragen nacheinander. Bekommt eine Antwort
- *    mit „weiter“ die Mehrheit, kann die Lehrkraft zur nächsten Frage wechseln; sonst steht die
- *    Entscheidung fest. Bei Gleichstand entscheidet die Lehrkraft.
- *  - Einzelne Frage (am Beamer unter „Neue Umfrage …“ eingegeben).
+ *  - „ablauf“ (Vorgabe aus public/js/standard.js): mehrere Fragen. Jedes Handy beantwortet alle Fragen
+ *    nacheinander. Nach dem Beenden ergibt sich die Entscheidung der Klasse als Kette: Mehrheit bei der
+ *    ersten Frage; hat diese Antwort ein „weiter“, zählt die Mehrheit bei der Folgefrage usw.
+ *    Bei Gleichstand (oder ohne Stimmen) in dieser Kette entscheidet die Lehrkraft.
+ *  - „einzeln“: eine einzelne Frage (am Beamer unter „Andere Frage stellen …“ eingegeben).
  *
  * Zustand:
- *   { runde, frage, kurz, optionen: [{ id, text, weiter }], offen, stimmen: { geraet: optionId },
- *     schritt (Schlüssel im Ablauf oder null), verlauf: [{ kurz, frage, antwort, stimmen, gesamt }],
- *     entscheidung (von der Lehrkraft bei Gleichstand gewählt oder null),
+ *   { version, art, name, runde, offen,
+ *     fragen: [{ key, frage, kurz, optionen: [{ id, text, weiter, fazit }] }],
+ *     stimmen: { geraet: { frageKey: optionId } },
+ *     entscheidungen: { frageKey: optionId }   (Wahl der Lehrkraft bei Gleichstand)
  *     erstellt, beendet, geaendert }
  *
- * Gespeichert wird pro Handy nur eine zufällige Gerätekennung und die gewählte Antwort.
+ * Gespeichert wird pro Handy nur eine zufällige Gerätekennung und die gewählten Antworten.
  */
 import { ABLAUF } from '../public/js/standard.js';
 export { ABLAUF };
 
+export const VERSION = 2;         // ändert sich das Format, laden alte Handy-Seiten sich selbst neu
 export const MAX_FRAGE = 160;     // Zeichen
 export const MAX_OPTION = 60;     // Zeichen je Antwort
 export const MIN_OPTIONEN = 2;
 export const MAX_OPTIONEN = 6;
-export const MAX_STIMMEN = 500;   // Schutz gegen Unfug
+export const MAX_FRAGEN = 6;
+export const MAX_GERAETE = 500;   // Schutz gegen Unfug
 const ID_MUSTER = /^[A-Za-z0-9_-]{8,64}$/;
 const OPTION_IDS = ['a', 'b', 'c', 'd', 'e', 'f'];
 
@@ -53,7 +57,37 @@ export function eingabePruefen(frage, optionen) {
 }
 
 function basis(jetzt, rundenId) {
-  return { runde: rundenId(), offen: true, stimmen: {}, entscheidung: null, erstellt: jetzt, beendet: null, geaendert: jetzt };
+  return {
+    version: VERSION, runde: rundenId(), offen: true, stimmen: {}, entscheidungen: {},
+    erstellt: jetzt, beendet: null, geaendert: jetzt,
+  };
+}
+
+// Fragen der Vorgabe in fester Reihenfolge: erst die Startfrage, dann die übrigen wie in standard.js
+export function ablaufFragen(ablauf = ABLAUF) {
+  const keys = Object.keys(ablauf.fragen || {});
+  const reihe = [ablauf.start, ...keys.filter(k => k !== ablauf.start)]
+    .filter(k => ablauf.fragen[k] && Array.isArray(ablauf.fragen[k].optionen))
+    .slice(0, MAX_FRAGEN);
+  return reihe.map(key => {
+    const f = ablauf.fragen[key];
+    return {
+      key,
+      frage: text(f.frage, MAX_FRAGE),
+      kurz: text(f.kurz || f.frage, MAX_FRAGE),
+      optionen: f.optionen.slice(0, MAX_OPTIONEN).map((o, i) => ({
+        id: OPTION_IDS[i],
+        text: text(o.text, MAX_OPTION),
+        weiter: o.weiter && o.weiter !== key && reihe.includes(o.weiter) ? o.weiter : null,
+        fazit: o.fazit ? text(o.fazit, MAX_FRAGE) : null,
+      })),
+    };
+  });
+}
+
+// Vorgabe (Begrüßungsritual) frisch starten
+export function ablaufStarten(jetzt, rundenId = zufallsRunde) {
+  return { ...basis(jetzt, rundenId), art: 'ablauf', name: ABLAUF.name, fragen: ablaufFragen() };
 }
 
 // Einzelne Frage (vom Beamer eingegeben)
@@ -62,67 +96,80 @@ export function neuerZustand(jetzt, frage, optionen, rundenId = zufallsRunde) {
   if (e.fehler) return ablaufStarten(jetzt, rundenId);
   return {
     ...basis(jetzt, rundenId),
-    frage: e.frage,
-    kurz: e.frage,
-    optionen: e.optionen.map((t, i) => ({ id: OPTION_IDS[i], text: t, weiter: null })),
-    schritt: null,
-    verlauf: [],
+    art: 'einzeln',
+    name: null,
+    fragen: [{
+      key: 'f1', frage: e.frage, kurz: e.frage,
+      optionen: e.optionen.map((t, i) => ({ id: OPTION_IDS[i], text: t, weiter: null, fazit: null })),
+    }],
   };
 }
 
-// Frage aus dem Ablauf (Vorgabe Begrüßungsritual)
-export function ablaufStarten(jetzt, rundenId = zufallsRunde, schritt = ABLAUF.start, verlauf = []) {
-  const f = ABLAUF.fragen[schritt];
-  return {
-    ...basis(jetzt, rundenId),
-    frage: f.frage,
-    kurz: f.kurz || f.frage,
-    optionen: f.optionen.slice(0, MAX_OPTIONEN).map((o, i) => ({
-      id: OPTION_IDS[i],
-      text: o.text,
-      weiter: o.weiter && ABLAUF.fragen[o.weiter] ? o.weiter : null,
-    })),
-    schritt,
-    verlauf,
-  };
+// Gleiche Umfrage von vorne: alle Stimmen weg, neue Runde (Handys springen zur ersten Frage)
+export function zuruecksetzen(z, jetzt, rundenId = zufallsRunde) {
+  if (z.art !== 'einzeln') return ablaufStarten(jetzt, rundenId);   // übernimmt geänderte Texte aus standard.js
+  return { ...basis(jetzt, rundenId), art: 'einzeln', name: null, fragen: z.fragen };
 }
 
-// Gespeicherten Zustand übernehmen oder (beim ersten Start / bei kaputten Daten) neu anlegen
+// Gespeicherten Zustand übernehmen oder (beim ersten Start / altem Format / kaputten Daten) neu anlegen.
+// Gibt dasselbe Objekt zurück, wenn es gültig ist – sonst ein neues (dann bitte speichern).
 export function zustandErgaenzen(z, jetzt, rundenId = zufallsRunde) {
-  if (!z || typeof z !== 'object' || !Array.isArray(z.optionen) || z.optionen.length < MIN_OPTIONEN || typeof z.frage !== 'string') {
-    return ablaufStarten(jetzt, rundenId);
-  }
+  const gueltig = z && typeof z === 'object' && z.version === VERSION && Array.isArray(z.fragen) && z.fragen.length &&
+    z.fragen.every(f => f && typeof f.key === 'string' && typeof f.frage === 'string' &&
+      Array.isArray(f.optionen) && f.optionen.length >= MIN_OPTIONEN);
+  if (!gueltig) return ablaufStarten(jetzt, rundenId);
+  if (z.art !== 'einzeln') z.art = 'ablauf';
   if (!z.stimmen || typeof z.stimmen !== 'object') z.stimmen = {};
+  if (!z.entscheidungen || typeof z.entscheidungen !== 'object') z.entscheidungen = {};
   if (typeof z.offen !== 'boolean') z.offen = true;
   if (!z.runde) z.runde = rundenId();
   if (!z.geaendert) z.geaendert = jetzt;
-  if (!Array.isArray(z.verlauf)) z.verlauf = [];
-  if (!z.schritt || !ABLAUF.fragen[z.schritt]) z.schritt = null;
-  if (!z.kurz) z.kurz = z.frage;
-  if (z.entscheidung === undefined) z.entscheidung = null;
-  for (const o of z.optionen) if (!o.weiter || !ABLAUF.fragen[o.weiter]) o.weiter = null;
+  const keys = z.fragen.map(f => f.key);
+  for (const f of z.fragen) {
+    if (!f.kurz) f.kurz = f.frage;
+    for (const o of f.optionen) {
+      if (!o.weiter || !keys.includes(o.weiter) || o.weiter === f.key) o.weiter = null;
+      if (!o.fazit) o.fazit = null;
+    }
+  }
   return z;
 }
 
-// 'ok' | 'geraet' | 'wahl' | 'runde' | 'beendet' | 'voll'
-export function abstimmen(z, geraet, wahl, runde, jetzt) {
+export function frageNach(z, key) {
+  return z.fragen.find(f => f.key === key) || null;
+}
+
+// 'ok' | 'geraet' | 'frage' | 'wahl' | 'runde' | 'beendet' | 'voll'
+export function abstimmen(z, geraet, frage, wahl, runde, jetzt) {
   if (!geraetGueltig(geraet)) return 'geraet';
   if (runde !== z.runde) return 'runde';
   if (!z.offen) return 'beendet';
-  if (!z.optionen.some(o => o.id === wahl)) return 'wahl';
-  if (!(geraet in z.stimmen) && Object.keys(z.stimmen).length >= MAX_STIMMEN) return 'voll';
-  if (z.stimmen[geraet] === wahl) return 'ok';
-  z.stimmen[geraet] = wahl;
+  if (frage == null && z.fragen.length === 1) frage = z.fragen[0].key;
+  const f = frageNach(z, frage);
+  if (!f) return 'frage';
+  if (!f.optionen.some(o => o.id === wahl)) return 'wahl';
+  let s = z.stimmen[geraet];
+  if (!s || typeof s !== 'object') {
+    if (Object.keys(z.stimmen).length >= MAX_GERAETE) return 'voll';
+    s = z.stimmen[geraet] = {};
+  }
+  if (s[frage] === wahl) return 'ok';
+  s[frage] = wahl;
   z.geaendert = jetzt;
   return 'ok';
 }
 
-// Ergebnis: [{ id, text, stimmen, prozent }], gesamt, vorne (Liste der IDs mit den meisten Stimmen)
-export function auszaehlen(z) {
-  const zahl = Object.fromEntries(z.optionen.map(o => [o.id, 0]));
-  for (const w of Object.values(z.stimmen)) if (w in zahl) zahl[w]++;
+// Ergebnis einer Frage: { ergebnis: [{ id, text, stimmen, prozent }], gesamt, vorne (IDs mit den meisten Stimmen) }
+export function auszaehlen(z, key) {
+  const f = frageNach(z, key);
+  if (!f) return { ergebnis: [], gesamt: 0, vorne: [] };
+  const zahl = Object.fromEntries(f.optionen.map(o => [o.id, 0]));
+  for (const s of Object.values(z.stimmen)) {
+    const w = s && s[key];
+    if (w in zahl) zahl[w]++;
+  }
   const gesamt = Object.values(zahl).reduce((a, b) => a + b, 0);
-  const ergebnis = z.optionen.map(o => ({
+  const ergebnis = f.optionen.map(o => ({
     id: o.id,
     text: o.text,
     stimmen: zahl[o.id],
@@ -133,57 +180,81 @@ export function auszaehlen(z) {
   return { ergebnis, gesamt, vorne };
 }
 
-// Nach dem Beenden: Welche Antwort gilt? Bei eindeutiger Mehrheit diese, bei Gleichstand (oder ohne
-// Stimmen) die Wahl der Lehrkraft. Gibt { gewonnen, gleichstand, auswahl, weiter, fertig } zurück.
-export function entscheidungsStand(z) {
-  const { vorne } = auszaehlen(z);
-  const gleichstand = vorne.length !== 1;
-  const auswahl = gleichstand ? (vorne.length ? vorne : z.optionen.map(o => o.id)) : vorne;
-  const gewonnen = gleichstand ? (z.entscheidung && auswahl.includes(z.entscheidung) ? z.entscheidung : null) : vorne[0];
-  const opt = z.optionen.find(o => o.id === gewonnen);
-  const weiter = opt && opt.weiter ? opt.weiter : null;
-  return { gewonnen, gleichstand, auswahl, weiter, fertig: !!gewonnen && !weiter };
+export function alleErgebnisse(z) {
+  return Object.fromEntries(z.fragen.map(f => [f.key, auszaehlen(z, f.key)]));
 }
 
-function verlaufEintrag(z, id) {
-  const a = auszaehlen(z);
-  const opt = z.optionen.find(o => o.id === id);
-  return {
-    kurz: z.kurz,
-    frage: z.frage,
-    antwort: opt.text,
-    stimmen: a.ergebnis.find(e => e.id === id).stimmen,
-    gesamt: a.gesamt,
-    // vollständiges Ergebnis (für die Zusammenfassung am Ende)
-    ergebnis: a.ergebnis.map(e => ({ id: e.id, text: e.text, stimmen: e.stimmen, prozent: e.prozent })),
-    gewaehlt: id,
-    lehrkraft: a.vorne.length !== 1,     // Gleichstand oder keine Stimmen: von der Lehrkraft entschieden
-  };
+// Wie viele Handys haben angefangen, wie viele alle Fragen beantwortet?
+export function personen(z) {
+  let angefangen = 0, fertig = 0;
+  for (const s of Object.values(z.stimmen)) {
+    if (!s || typeof s !== 'object') continue;
+    const n = z.fragen.filter(f => s[f.key] && f.optionen.some(o => o.id === s[f.key])).length;
+    if (n > 0) angefangen++;
+    if (n === z.fragen.length) fertig++;
+  }
+  return { angefangen, fertig };
 }
 
-// Verlauf inkl. der aktuellen Frage, wenn sie entschieden ist (für die Zusammenfassung)
-function verlaufMitAktuell(z) {
-  if (z.offen || !z.schritt) return z.verlauf;
-  const e = entscheidungsStand(z);
-  return e.gewonnen ? [...z.verlauf, verlaufEintrag(z, e.gewonnen)] : z.verlauf;
+// Entscheidung der Klasse (nur Ablauf): Kette über die Fragen.
+// { schritte: [{ frage, gewonnen, gleichstand, auswahl, lehrkraft }], fertig, wartet (Frage-Key bei
+//   unentschiedenem Gleichstand oder null), fazit (Satz für den Beamer oder null) }
+export function entscheidung(z) {
+  const schritte = [];
+  const gesehen = new Set();
+  let key = z.fragen[0] && z.fragen[0].key;
+  let letzte = null;
+  while (key && !gesehen.has(key)) {
+    gesehen.add(key);
+    const f = frageNach(z, key);
+    if (!f) break;
+    const { vorne } = auszaehlen(z, key);
+    const gleichstand = vorne.length !== 1;
+    const auswahl = gleichstand ? (vorne.length ? vorne : f.optionen.map(o => o.id)) : vorne;
+    const lk = z.entscheidungen[key];
+    const gewonnen = gleichstand ? (lk && auswahl.includes(lk) ? lk : null) : vorne[0];
+    schritte.push({ frage: key, gewonnen, gleichstand, auswahl, lehrkraft: gleichstand && !!gewonnen });
+    if (!gewonnen) return { schritte, fertig: false, wartet: key, fazit: null };
+    letzte = f.optionen.find(o => o.id === gewonnen);
+    key = letzte.weiter;
+  }
+  // Ohne eigenen Satz: die gewählten Antworten hintereinander
+  const fazit = (letzte && letzte.fazit) || schritte
+    .map(s => frageNach(z, s.frage).optionen.find(o => o.id === s.gewonnen).text).join(' → ');
+  return { schritte, fertig: true, wartet: null, fazit };
 }
 
-// Was ein Handy sieht: Zwischenstände erst nach dem Beenden
+function fragenOeffentlich(z, mitWeiter) {
+  return z.fragen.map(f => ({
+    key: f.key,
+    frage: f.frage,
+    kurz: f.kurz,
+    optionen: f.optionen.map(o => (mitWeiter ? { id: o.id, text: o.text, weiter: !!o.weiter } : { id: o.id, text: o.text })),
+  }));
+}
+
+function meineAntworten(z, geraet) {
+  const s = geraetGueltig(geraet) && z.stimmen[geraet];
+  if (!s || typeof s !== 'object') return {};
+  const m = {};
+  for (const f of z.fragen) if (s[f.key]) m[f.key] = s[f.key];
+  return m;
+}
+
+// Was ein Handy sieht: Ergebnisse erst nach dem Beenden
 export function handyAnsicht(z, geraet) {
   const a = {
+    version: VERSION,
     runde: z.runde,
-    frage: z.frage,
-    nummer: z.schritt ? z.verlauf.length + 1 : null,
-    optionen: z.optionen.map(o => ({ id: o.id, text: o.text })),
+    art: z.art,
+    name: z.name,
     offen: z.offen,
-    meine: geraetGueltig(geraet) && z.stimmen[geraet] ? z.stimmen[geraet] : null,
+    fragen: fragenOeffentlich(z, false),
+    meine: meineAntworten(z, geraet),
   };
   if (!z.offen) {
-    Object.assign(a, auszaehlen(z));
-    if (z.schritt) {
-      const e = entscheidungsStand(z);
-      a.ablauf = { gewonnen: e.gewonnen, gleichstand: e.gleichstand, weiter: !!e.weiter, fertig: e.fertig, verlauf: verlaufMitAktuell(z) };
-    }
+    a.ergebnisse = alleErgebnisse(z);
+    if (z.art === 'ablauf') a.entscheidung = entscheidung(z);
   }
   return a;
 }
@@ -191,19 +262,18 @@ export function handyAnsicht(z, geraet) {
 // Was der Beamer sieht: alles (Zwischenstand blendet der Beamer selbst aus)
 export function beamerAnsicht(z) {
   const a = {
+    version: VERSION,
     runde: z.runde,
-    frage: z.frage,
-    nummer: z.schritt ? z.verlauf.length + 1 : null,
-    optionen: z.optionen.map(o => ({ id: o.id, text: o.text, weiter: !!o.weiter })),
+    art: z.art,
+    name: z.name,
     offen: z.offen,
     erstellt: z.erstellt,
     beendet: z.beendet,
-    ...auszaehlen(z),
+    fragen: fragenOeffentlich(z, true),
+    personen: personen(z),
+    ergebnisse: alleErgebnisse(z),
   };
-  if (z.schritt) {
-    a.ablauf = { name: ABLAUF.name, verlauf: verlaufMitAktuell(z) };
-    if (!z.offen) Object.assign(a.ablauf, entscheidungsStand(z));
-  }
+  if (!z.offen && z.art === 'ablauf') a.entscheidung = entscheidung(z);
   return a;
 }
 
@@ -215,7 +285,7 @@ export function lehrerAktion(z, aktion, d, jetzt, rundenId = zufallsRunde) {
     if (!z.offen) return null;
     z.offen = false;
     z.beendet = jetzt;
-    z.entscheidung = null;
+    z.entscheidungen = {};
     z.geaendert = jetzt;
     return z;
   }
@@ -223,26 +293,22 @@ export function lehrerAktion(z, aktion, d, jetzt, rundenId = zufallsRunde) {
     if (z.offen) return null;
     z.offen = true;
     z.beendet = null;
-    z.entscheidung = null;
+    z.entscheidungen = {};
     z.geaendert = jetzt;
     return z;
   }
   if (aktion === 'entscheiden') {
-    // Gleichstand: Die Lehrkraft wählt eine der gleichauf liegenden Antworten
-    if (z.offen || !z.schritt) return { fehler: 'zustand' };
-    const e = entscheidungsStand(z);
-    if (!e.gleichstand || !e.auswahl.includes(d.wahl)) return { fehler: 'wahl' };
-    z.entscheidung = d.wahl;
+    // Gleichstand in der Entscheidungskette: Die Lehrkraft wählt eine der gleichauf liegenden Antworten
+    if (z.offen || z.art !== 'ablauf') return { fehler: 'zustand' };
+    const schritt = entscheidung(z).schritte.find(s => s.frage === d.frage);
+    if (!schritt || !schritt.gleichstand || !schritt.auswahl.includes(d.wahl)) return { fehler: 'wahl' };
+    z.entscheidungen[d.frage] = d.wahl;
     z.geaendert = jetzt;
     return z;
   }
-  if (aktion === 'weiter') {
-    // Zur nächsten Frage des Ablaufs (nur wenn die geltende Antwort eine Folgefrage hat)
-    if (d.runde && d.runde !== z.runde) return null;    // doppelt geklickt: schon weiter
-    if (z.offen || !z.schritt) return { fehler: 'zustand' };
-    const e = entscheidungsStand(z);
-    if (!e.weiter) return { fehler: 'zustand' };
-    return ablaufStarten(jetzt, rundenId, e.weiter, [...z.verlauf, verlaufEintrag(z, e.gewonnen)]);
+  if (aktion === 'zuruecksetzen') {
+    if (d.runde && d.runde !== z.runde) return null;     // doppelt geklickt: schon zurückgesetzt
+    return zuruecksetzen(z, jetzt, rundenId);
   }
   if (aktion === 'neu') {
     if (d.ablauf === true) return ablaufStarten(jetzt, rundenId);

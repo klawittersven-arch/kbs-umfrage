@@ -1,10 +1,10 @@
 /*
- * Beamer-Seite (Lehrkraft): QR-Code, Zahl der Stimmen, Knopf „Umfrage beenden & Ergebnis zeigen“.
+ * Beamer-Seite (Lehrkraft): Fragen, QR-Code, Zahl der Handys, die fertig sind,
+ * Knopf „Umfrage beenden & Ergebnis zeigen“ und „Zurücksetzen“ (alle Stimmen löschen).
  * Der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
  * Ohne PIN – die SuS bekommen nur den Handy-Link.
  */
 import { balkenZeichnen, el, farbe, FARBEN } from './gemeinsam.js';
-const FARBEN_ABSCHLUSS = FARBEN;
 
 const $ = s => document.querySelector(s);
 const ABFRAGE = 1500;      // ms
@@ -57,8 +57,8 @@ async function aktion(name, daten = {}) {
 }
 
 function knoepfeSperren(an) {
-  for (const id of ['#btnBeenden', '#btnWeiter', '#btnNeu', '#btnStarten', '#btnStandard', '#btnNaechste']) $(id).disabled = an;
-  for (const b of $('#sWahl').children) b.disabled = an;
+  for (const id of ['#btnBeenden', '#btnWeiter', '#btnNeu', '#btnStarten', '#btnStandard', '#btnReset', '#btnReset2', '#btnResetJa']) $(id).disabled = an;
+  for (const b of document.querySelectorAll('#fazit button')) b.disabled = an;
 }
 
 function netz(ok) {
@@ -70,119 +70,182 @@ function netz(ok) {
 /* ---------- Anzeige ---------- */
 
 function anwenden(neu) {
+  if (!neu || !Array.isArray(neu.fragen) || !neu.fragen.length) return;
   stand = neu;
-  $('#frage').textContent = neu.frage;
-  $('#schritt').hidden = !neu.nummer;
-  if (neu.nummer) $('#schritt').textContent = `${neu.ablauf.name} · Frage ${neu.nummer}`;
-
+  const mehr = neu.fragen.length > 1;
+  // Mehrere Fragen oder lange Frage: etwas kleinere Überschrift, damit alles auf den Beamer passt
+  document.body.classList.toggle('kompakt', mehr || neu.fragen[0].frage.length > 45);
   if (neu.offen) {
-    $('#ergebnis').hidden = true;
-    $('#offen').hidden = false;
-    $('#anzahl').textContent = neu.gesamt;
-    $('#anzahlText').textContent = neu.gesamt === 1 ? 'Stimme' : 'Stimmen';
-    optionenZeigen(neu);
+    offenZeigen(neu, mehr);
     ergebnisSchluessel = '';
   } else {
-    $('#offen').hidden = true;
-    $('#ergebnis').hidden = false;
-    const key = neu.runde + JSON.stringify(neu.ergebnis);
-    if (key !== ergebnisSchluessel) {
-      // Balken wachsen sichtbar, wenn die Umfrage gerade beendet wurde
-      balkenZeichnen($('#bbalken'), neu.optionen, neu.ergebnis, neu.vorne, warOffen !== false || !ergebnisSchluessel);
-      ergebnisSchluessel = key;
-    }
-    $('#bgleich').hidden = !(neu.vorne.length > 1);
-    $('#bkeine').hidden = neu.gesamt > 0;
-    $('#bgesamt').textContent = neu.gesamt === 1 ? '1 Stimme' : `${neu.gesamt} Stimmen`;
-    seiteZeigen(neu);
+    ergebnisZeigen(neu, mehr);
   }
   warOffen = neu.offen;
 }
 
-// Antwortmöglichkeiten während der Abstimmung (ohne Zwischenstand), in denselben Farben wie auf den Handys
-function optionenZeigen(neu) {
-  const box = $('#boptionen');
-  const schluessel = neu.runde + JSON.stringify(neu.optionen);
-  if (box.dataset.k === schluessel) return;
-  box.textContent = '';
-  for (const o of neu.optionen) {
-    const k = el('div', 'boption');
-    k.style.setProperty('--farbe', farbe(neu.optionen, o.id));
-    k.append(el('span', 'punkt'), el('span', null, o.text));
-    box.append(k);
+// Während der Umfrage: Fragen mit Antworten (ohne Zwischenstand), QR-Code, Zähler
+function offenZeigen(neu, mehr) {
+  $('#ergebnis').hidden = true;
+  $('#offen').hidden = false;
+  $('#offen').classList.toggle('mehr', mehr);
+  if (mehr) {
+    $('#schritt').hidden = false;
+    $('#schritt').textContent = `${neu.fragen.length} Fragen · nacheinander auf dem Handy`;
+    $('#frage').textContent = 'Umfrage: ' + (neu.name || 'mehrere Fragen');
+  } else {
+    $('#schritt').hidden = true;
+    $('#frage').textContent = neu.fragen[0].frage;
   }
-  box.dataset.k = schluessel;
+  fragenListe(neu, mehr);
+
+  if (mehr) {
+    const p = neu.personen;
+    $('#anzahl').textContent = p.fertig;
+    $('#anzahlText').textContent = 'fertig';
+    const dabei = p.angefangen - p.fertig;
+    $('#dabei').textContent = dabei > 0 ? `+ ${dabei} noch dabei` : `mit allen ${neu.fragen.length} Fragen`;
+  } else {
+    const g = neu.ergebnisse[neu.fragen[0].key].gesamt;
+    $('#anzahl').textContent = g;
+    $('#anzahlText').textContent = g === 1 ? 'Stimme' : 'Stimmen';
+    $('#dabei').textContent = '';
+  }
 }
 
-// Rechte Spalte beim Ablauf: Gleichstand entscheiden, zur nächsten Frage oder Entscheidung der Klasse
-function seiteZeigen(neu) {
-  const a = neu.ablauf;
-  const mitSeite = !!(a && 'gewonnen' in a);
-  $('#seite').hidden = !mitSeite;
-  $('#ergebnis').classList.toggle('zweispaltig', mitSeite);
-  if (!mitSeite) return;
-  const text = id => (neu.optionen.find(o => o.id === id) || {}).text || '';
-
-  $('#sGleich').hidden = !(a.gleichstand && !a.gewonnen);
-  if (!$('#sGleich').hidden) {
-    const box = $('#sWahl');
-    const schluessel = neu.runde + a.auswahl.join();
-    if (box.dataset.k !== schluessel) {
-      box.textContent = '';
-      for (const id of a.auswahl) {
-        const b = el('button', 'wahlknopf', text(id));
-        b.type = 'button';
-        b.addEventListener('click', () => aktion('entscheiden', { wahl: id }));
-        box.append(b);
-      }
-      box.dataset.k = schluessel;
-    }
-  }
-
-  $('#sWeiter').hidden = !(a.gewonnen && a.weiter);
-  if (!$('#sWeiter').hidden) {
-    $('#sWeiterText').textContent = (a.gleichstand ? 'Entschieden: ' : 'Mehrheit: ') + '„' + text(a.gewonnen) + '“';
-  }
-
-  $('#sFertig').hidden = !a.fertig;
-  $('#ergebnis').classList.toggle('abschluss', !!a.fertig);
-  if (a.fertig) abschlussZeigen(neu);
-}
-
-// Letzter Bildschirm: alle Fragen mit vollständigem Ergebnis (gut als Bildschirmfoto)
-function abschlussZeigen(neu) {
-  const a = neu.ablauf;
-  $('#frage').textContent = `${a.name}: Entscheidung der Klasse`;
-  $('#schritt').hidden = false;
-  $('#schritt').textContent = 'Umfrage vom ' + datum(neu.beendet || Date.now());
-  const ol = $('#sVerlauf');
-  const schluessel = JSON.stringify(a.verlauf);
-  if (ol.dataset.k === schluessel) return;
+// Fragen und Antworten in denselben Farben wie auf den Handys
+function fragenListe(neu, mehr) {
+  const ol = $('#bfragen');
+  const k = neu.runde + JSON.stringify(neu.fragen);
+  if (ol.dataset.k === k) return;
   ol.textContent = '';
-  for (const v of a.verlauf) {
-    const li = el('li', 'abschnitt');
+  ol.classList.toggle('einzeln', !mehr);
+  neu.fragen.forEach((f, i) => {
+    const li = el('li', 'bf');
+    if (mehr) {
+      const kopf = el('div', 'bfkopf');
+      kopf.append(el('span', 'bfnr', String(i + 1)), el('span', 'bftext', f.frage));
+      li.append(kopf);
+    }
+    const box = el('div', 'boptionen');
+    for (const o of f.optionen) {
+      const chip = el('div', 'boption');
+      chip.style.setProperty('--farbe', farbe(f.optionen, o.id));
+      chip.append(el('span', 'punkt'), el('span', null, o.text));
+      box.append(chip);
+    }
+    li.append(box);
+    ol.append(li);
+  });
+  ol.dataset.k = k;
+}
+
+function ergebnisZeigen(neu, mehr) {
+  $('#offen').hidden = true;
+  $('#ergebnis').hidden = false;
+  $('#ergebnis').classList.toggle('mehr', mehr);
+  $('#eEinzeln').hidden = mehr;
+  $('#eMehr').hidden = !mehr;
+  const animieren = warOffen !== false || !ergebnisSchluessel;
+
+  if (!mehr) {
+    const f = neu.fragen[0];
+    const e = neu.ergebnisse[f.key];
+    $('#schritt').hidden = true;
+    $('#frage').textContent = f.frage;
+    const key = neu.runde + JSON.stringify(e.ergebnis);
+    if (key !== ergebnisSchluessel) {
+      // Balken wachsen sichtbar, wenn die Umfrage gerade beendet wurde
+      balkenZeichnen($('#bbalken'), f.optionen, e.ergebnis, e.vorne, animieren);
+      ergebnisSchluessel = key;
+    }
+    $('#bgleich').hidden = !(e.vorne.length > 1);
+    $('#bkeine').hidden = e.gesamt > 0;
+    $('#bgesamt').textContent = e.gesamt === 1 ? '1 Stimme' : `${e.gesamt} Stimmen`;
+    return;
+  }
+
+  // Mehrere Fragen: Entscheidung der Klasse oben, darunter alle Fragen mit vollständigem Ergebnis
+  const ent = neu.entscheidung || { schritte: [], fertig: false, wartet: null, fazit: null };
+  $('#frage').textContent = `${neu.name || 'Umfrage'}: ${ent.fertig ? 'Entscheidung der Klasse' : 'Ergebnis'}`;
+  $('#schritt').hidden = false;
+  const mitgemacht = neu.personen.angefangen;
+  $('#schritt').textContent = 'Umfrage vom ' + datum(neu.beendet || Date.now()) +
+    ` · ${mitgemacht} ${mitgemacht === 1 ? 'Person hat' : 'Personen haben'} mitgemacht`;
+
+  const key = neu.runde + JSON.stringify([neu.ergebnisse, ent]);
+  if (key === ergebnisSchluessel) return;
+  ergebnisSchluessel = key;
+  fazitZeigen(neu, ent);
+  listeZeigen(neu, ent, animieren);
+}
+
+function fazitZeigen(neu, ent) {
+  const fz = $('#fazit');
+  fz.textContent = '';
+  if (ent.fertig) {
+    fz.className = 'fazit fertig';
+    fz.append(el('div', 'fazitlabel', 'Die Klasse hat entschieden:'), el('div', 'fazittext', ent.fazit));
+    return;
+  }
+  if (!ent.wartet) { fz.className = 'fazit'; return; }
+  const nr = neu.fragen.findIndex(f => f.key === ent.wartet) + 1;
+  const f = neu.fragen[nr - 1];
+  const schritt = ent.schritte.find(s => s.frage === ent.wartet);
+  const keine = neu.ergebnisse[f.key].gesamt === 0;
+  fz.className = 'fazit wartet';
+  fz.append(el('div', 'fazitlabel', `${keine ? 'Keine Stimmen' : 'Gleichstand'} bei Frage ${nr} – Sie entscheiden:`),
+    el('div', 'fazitfrage', f.frage));
+  const box = el('div', 'wahlknoepfe quer');
+  for (const id of schritt.auswahl) {
+    const o = f.optionen.find(x => x.id === id);
+    const b = el('button', 'wahlknopf', o.text);
+    b.type = 'button';
+    b.style.setProperty('--farbe', farbe(f.optionen, id));
+    b.addEventListener('click', () => aktion('entscheiden', { frage: f.key, wahl: id }));
+    box.append(b);
+  }
+  fz.append(box, el('div', 'taste', 'oder „Wieder öffnen“ und weiter abstimmen lassen'));
+}
+
+// Alle Fragen mit allen Antworten, Stimmen und Prozent (gut als Bildschirmfoto)
+function listeZeigen(neu, ent, animieren) {
+  const ol = $('#eListe');
+  ol.textContent = '';
+  const fuellungen = [];
+  neu.fragen.forEach((f, i) => {
+    const e = neu.ergebnisse[f.key];
+    const schritt = ent.schritte.find(s => s.frage === f.key);
+    const zaehltNicht = ent.fertig && !schritt;        // spielt für die Entscheidung keine Rolle
+    const spaeter = !ent.fertig && !schritt;           // hängt von der Entscheidung bei Gleichstand ab
+    const li = el('li', 'abschnitt' + (zaehltNicht || spaeter ? ' info' : ''));
     const kopf = el('div', 'akopf');
-    kopf.append(el('span', 'afrage', v.frage), el('span', 'agesamt', v.gesamt === 1 ? '1 Stimme' : `${v.gesamt} Stimmen`));
+    kopf.append(el('span', 'afrage', f.frage), el('span', 'agesamt', e.gesamt === 1 ? '1 Stimme' : `${e.gesamt} Stimmen`));
     li.append(kopf);
-    const zeilen = v.ergebnis || [{ id: 'x', text: v.antwort, stimmen: v.stimmen, prozent: v.gesamt ? Math.round(v.stimmen / v.gesamt * 100) : 0 }];
     const tabelle = el('div', 'atabelle');
-    zeilen.forEach((e, i) => {
-      const gewaehlt = v.gewaehlt ? e.id === v.gewaehlt : e.text === v.antwort;
+    e.ergebnis.forEach((r, j) => {
+      const gewaehlt = !!schritt && schritt.gewonnen === r.id;
       const zeile = el('div', 'azeile' + (gewaehlt ? ' gewaehlt' : ''));
-      zeile.style.setProperty('--farbe', FARBEN_ABSCHLUSS[i % FARBEN_ABSCHLUSS.length]);
+      zeile.style.setProperty('--farbe', FARBEN[j % FARBEN.length]);
       const spur = el('div', 'aspur');
-      const f = el('div', 'afuellung');
-      f.style.width = e.prozent + '%';
-      spur.append(f);
-      zeile.append(el('span', 'ahaken', gewaehlt ? '✓' : ''), el('span', 'atext', e.text), spur,
-        el('span', 'azahl', `${e.stimmen} (${e.prozent} %)`));
+      const fl = el('div', 'afuellung');
+      fl.style.width = animieren ? '0%' : r.prozent + '%';
+      fuellungen.push([fl, r.prozent + '%']);
+      spur.append(fl);
+      zeile.append(el('span', 'ahaken', gewaehlt ? '✓' : ''), el('span', 'atext', r.text), spur,
+        el('span', 'azahl', `${r.stimmen} (${r.prozent} %)`));
       tabelle.append(zeile);
     });
     li.append(tabelle);
-    if (v.lehrkraft) li.append(el('div', 'ahinweis', v.gesamt ? 'Gleichstand – von der Lehrkraft entschieden' : 'Keine Stimmen – von der Lehrkraft entschieden'));
+    let hinweis = '';
+    if (schritt && schritt.lehrkraft) hinweis = e.gesamt ? 'Gleichstand – von der Lehrkraft entschieden' : 'Keine Stimmen – von der Lehrkraft entschieden';
+    else if (ent.wartet === f.key) hinweis = e.gesamt ? 'Gleichstand – bitte oben entscheiden' : 'Keine Stimmen – bitte oben entscheiden';
+    else if (zaehltNicht) hinweis = 'Nur zur Info – zählt nicht für die Entscheidung';
+    else if (spaeter) hinweis = 'Hängt von der Entscheidung oben ab';
+    if (hinweis) li.append(el('div', 'ahinweis', hinweis));
     ol.append(li);
-  }
-  ol.dataset.k = schluessel;
+  });
+  if (animieren) requestAnimationFrame(() => requestAnimationFrame(() => { for (const [fl, w] of fuellungen) fl.style.width = w; }));
 }
 
 function datum(ms) {
@@ -191,15 +254,33 @@ function datum(ms) {
     ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 }
 
-function naechsteFrage() {
-  if (stand && !stand.offen && stand.ablauf && stand.ablauf.weiter) aktion('weiter', { runde: stand.runde });
-}
-
 function beenden() {
   if (stand && stand.offen) aktion('beenden');
 }
 
-/* ---------- Neue Umfrage ---------- */
+/* ---------- Zurücksetzen ---------- */
+
+const dialogOffen = () => !!document.querySelector('dialog[open]');
+
+function resetDialog() {
+  if (dialogOffen() || !stand) return;
+  $('#resetText').textContent = stand.fragen.length > 1
+    ? `Alle Stimmen werden gelöscht und die Umfrage „${stand.name || 'Umfrage'}“ beginnt wieder bei Frage 1.`
+    : `Alle Stimmen werden gelöscht und die Frage „${stand.fragen[0].frage}“ beginnt von vorne.`;
+  $('#resetMsg').textContent = '';
+  $('#resetDialog').showModal();
+  $('#btnResetNein').focus();
+}
+
+$('#resetForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = await aktion('zuruecksetzen', { runde: stand && stand.runde });
+  if (r && r.ok) $('#resetDialog').close();
+  else $('#resetMsg').textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+});
+$('#btnResetNein').addEventListener('click', () => $('#resetDialog').close());
+
+/* ---------- Andere Frage ---------- */
 
 function dialogFuellen(frage, optionen) {
   $('#neuFrage').value = frage;
@@ -216,8 +297,9 @@ function dialogFuellen(frage, optionen) {
 }
 
 function neuDialog() {
-  if ($('#neuDialog').open) return;
-  dialogFuellen(stand && !stand.ablauf ? stand.frage : '', stand && !stand.ablauf ? stand.optionen.map(o => o.text) : []);
+  if (dialogOffen()) return;
+  const einzeln = stand && stand.art === 'einzeln';
+  dialogFuellen(einzeln ? stand.fragen[0].frage : '', einzeln ? stand.fragen[0].optionen.map(o => o.text) : []);
   $('#neuDialog').showModal();
   $('#neuFrage').focus();
 }
@@ -246,8 +328,9 @@ $('#btnAbbrechen').addEventListener('click', () => $('#neuDialog').close());
 
 $('#btnBeenden').addEventListener('click', beenden);
 $('#btnWeiter').addEventListener('click', () => aktion('fortsetzen'));
+$('#btnReset').addEventListener('click', resetDialog);
+$('#btnReset2').addEventListener('click', resetDialog);
 $('#btnNeu').addEventListener('click', neuDialog);
-$('#btnNaechste').addEventListener('click', naechsteFrage);
 $('#btnVoll').addEventListener('click', vollbild);
 
 function vollbild() {
@@ -256,9 +339,10 @@ function vollbild() {
 }
 
 document.addEventListener('keydown', e => {
-  if ($('#neuDialog').open || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (dialogOffen() || e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'enter') { e.preventDefault(); if (stand && stand.offen) beenden(); else naechsteFrage(); }
+  if (k === 'enter') { e.preventDefault(); beenden(); }
+  else if (k === 'r') { e.preventDefault(); resetDialog(); }
   else if (k === 'n') { e.preventDefault(); neuDialog(); }
   else if (k === 'f') vollbild();
 });

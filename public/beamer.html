@@ -15,25 +15,31 @@
     <img class="logo" src="img/kbs-logo.png" alt="">
     <span class="kbs">KBS · UMFRAGE</span>
     <span class="sp"></span>
+    <button id="btnReset" class="leise reset" type="button" title="Alle Stimmen löschen und von vorne beginnen (R)">↺ Zurücksetzen</button>
     <button id="btnVoll" class="leise" type="button" title="Vollbild (F)">⛶ Vollbild</button>
   </header>
 
   <div id="schritt" class="schritt" hidden></div>
   <h1 id="frage" class="bfrage">Verbinde …</h1>
 
-  <!-- Während der Umfrage -->
+  <!-- Während der Umfrage: links die Fragen, rechts QR-Code, Zähler und Beenden -->
   <main id="offen" class="boffen" hidden>
-    <div id="boptionen" class="boptionen" aria-label="Antwortmöglichkeiten"></div>
-    <div class="bunten">
+    <ol id="bfragen" class="bfragen" aria-label="Fragen und Antworten"></ol>
+    <div class="bseite">
       <div class="qrkarte">
         <div id="qr" class="qr"></div>
         <div class="qrtext">Scannen und abstimmen</div>
         <div id="url" class="url"></div>
       </div>
       <div class="zaehler">
-        <div id="anzahl" class="anzahl">0</div>
-        <div id="anzahlText" class="anzahltext">Stimmen</div>
-        <button id="btnBeenden" class="gross" type="button">Umfrage beenden &amp; Ergebnis zeigen</button>
+        <div class="zahlblock">
+          <div id="anzahl" class="anzahl">0</div>
+          <div class="zahltexte">
+            <div id="anzahlText" class="anzahltext">Stimmen</div>
+            <div id="dabei" class="dabei"></div>
+          </div>
+        </div>
+        <button id="btnBeenden" class="gross" type="button" title="Umfrage beenden und Ergebnis zeigen (Enter)">Beenden &amp; Ergebnis zeigen</button>
         <div class="taste">oder Taste <kbd>Enter</kbd></div>
       </div>
     </div>
@@ -41,39 +47,46 @@
 
   <!-- Ergebnis -->
   <main id="ergebnis" class="bergebnis" hidden>
-    <div class="links">
+    <!-- eine einzelne Frage -->
+    <section id="eEinzeln">
       <div id="bbalken" class="balken gross"></div>
       <p id="bgleich" class="gleich" hidden>Gleichstand!</p>
       <p id="bkeine" class="keine" hidden>Es wurden keine Stimmen abgegeben.</p>
       <p id="bgesamt" class="gesamt"></p>
-      <div class="aktionen">
-        <button id="btnWeiter" type="button">Wieder öffnen</button>
-        <button id="btnNeu" type="button">Neue Umfrage …</button>
-      </div>
+    </section>
+    <!-- mehrere Fragen (Begrüßungsritual): Entscheidung der Klasse + alle Ergebnisse -->
+    <section id="eMehr" hidden>
+      <div id="fazit" class="fazit"></div>
+      <ol id="eListe" class="abschlussliste"></ol>
+    </section>
+    <div class="aktionen">
+      <button id="btnWeiter" class="zweit" type="button">Wieder öffnen</button>
+      <button id="btnReset2" class="zweit" type="button">↺ Zurücksetzen (alle Stimmen löschen)</button>
+      <button id="btnNeu" class="zweit" type="button">Andere Frage stellen …</button>
     </div>
-    <!-- Nur beim Ablauf mit Folgefragen -->
-    <aside id="seite" class="seite" hidden>
-      <div id="sGleich" hidden>
-        <h3>Gleichstand – Sie entscheiden:</h3>
-        <div id="sWahl" class="wahlknoepfe"></div>
-      </div>
-      <div id="sWeiter" hidden>
-        <p id="sWeiterText" class="sentschieden"></p>
-        <button id="btnNaechste" class="gross" type="button">Weiter zur nächsten Frage →</button>
-        <div class="taste">oder Taste <kbd>Enter</kbd></div>
-      </div>
-      <div id="sFertig" hidden>
-        <ol id="sVerlauf" class="abschlussliste"></ol>
-      </div>
-    </aside>
   </main>
 
   <p id="bnetz" class="netz" hidden role="alert">Keine Verbindung zum Server – neuer Versuch läuft …</p>
 
-  <!-- Neue Umfrage -->
+  <!-- Zurücksetzen bestätigen -->
+  <dialog id="resetDialog" class="dialog">
+    <form id="resetForm" method="dialog">
+      <h2>Umfrage zurücksetzen?</h2>
+      <p id="resetText">Alle Stimmen werden gelöscht und die Umfrage beginnt von vorne.</p>
+      <p class="hinweis">Die Handys springen von selbst zurück zur ersten Frage – niemand muss den QR-Code neu scannen.</p>
+      <p id="resetMsg" class="msg" role="alert"></p>
+      <div class="aktionen">
+        <span class="sp"></span>
+        <button id="btnResetNein" class="leise" type="button" autofocus>Abbrechen</button>
+        <button id="btnResetJa" class="gefahr" type="submit">Ja, alle Stimmen löschen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Andere Frage -->
   <dialog id="neuDialog" class="dialog">
     <form id="neuForm" method="dialog" autocomplete="off">
-      <h2>Neue Umfrage</h2>
+      <h2>Andere Frage stellen</h2>
       <label for="neuFrage">Frage</label>
       <input id="neuFrage" maxlength="160">
       <label>Antworten (2 bis 6, leere Felder werden weggelassen)</label>
@@ -81,15 +94,15 @@
       <p class="hinweis">Die Stimmen der bisherigen Umfrage werden dabei gelöscht.</p>
       <p id="neuMsg" class="msg" role="alert"></p>
       <div class="aktionen">
-        <button id="btnStandard" class="leise" type="button">Begrüßungsritual neu starten</button>
+        <button id="btnStandard" class="leise" type="button">Begrüßungsritual (3 Fragen) starten</button>
         <span class="sp"></span>
         <button id="btnAbbrechen" class="leise" type="button">Abbrechen</button>
-        <button id="btnStarten" type="submit">Neue Umfrage starten</button>
+        <button id="btnStarten" type="submit">Frage starten</button>
       </div>
     </form>
   </dialog>
 
-  <footer class="bfuss">Tasten: <kbd>Enter</kbd> beenden bzw. nächste Frage · <kbd>N</kbd> neue Umfrage · <kbd>F</kbd> Vollbild</footer>
+  <footer class="bfuss">Tasten: <kbd>Enter</kbd> beenden · <kbd>R</kbd> zurücksetzen · <kbd>N</kbd> andere Frage · <kbd>F</kbd> Vollbild</footer>
   <script type="module" src="js/beamer.js"></script>
 </body>
 </html>

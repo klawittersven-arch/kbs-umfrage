@@ -5,194 +5,219 @@ import * as L from '../worker/logik.js';
 
 let n = 0;
 const rid = () => 'r' + (++n);
-const G1 = 'geraet-0001', G2 = 'geraet-0002', G3 = 'geraet-0003';
+const G = i => 'geraet-' + String(i).padStart(4, '0');
 
-test('Start: Begrüßungsritual mit Ja/Nein', () => {
+// Hilfe: mehrere Handys beantworten alle Fragen. antworten = [['a','b','a'], ['b'], …]
+function abstimmenAlle(z, antworten, start = 1) {
+  antworten.forEach((liste, i) => liste.forEach((w, j) => {
+    if (w) assert.equal(L.abstimmen(z, G(start + i), z.fragen[j].key, w, z.runde, 10), 'ok');
+  }));
+}
+
+test('Start: Begrüßungsritual mit drei Fragen in fester Reihenfolge', () => {
   const z = L.zustandErgaenzen(undefined, 1000, rid);
-  assert.equal(z.frage, 'Sollen wir das Begrüßungsritual weitermachen?');
-  assert.deepEqual(z.optionen.map(o => o.text), ['Ja, weitermachen', 'Nein, lieber aufhören']);
+  assert.equal(z.art, 'ablauf');
+  assert.equal(z.name, 'Begrüßungsritual');
+  assert.deepEqual(z.fragen.map(f => f.key), ['weitermachen', 'umfang', 'anzahl']);
+  assert.equal(z.fragen[0].frage, 'Sollen wir das Begrüßungsritual weitermachen?');
+  assert.deepEqual(z.fragen[0].optionen.map(o => o.text), ['Ja, weitermachen', 'Nein, lieber aufhören']);
+  assert.equal(z.fragen[0].optionen[0].weiter, 'umfang');
+  assert.equal(z.fragen[0].optionen[1].weiter, null);
+  assert.match(z.fragen[0].optionen[1].fazit, /hören mit dem Begrüßungsritual auf/);
   assert.equal(z.offen, true);
   assert.deepEqual(z.stimmen, {});
-  assert.equal(z.schritt, 'weitermachen');
-  assert.equal(L.beamerAnsicht(z).nummer, 1);
 });
 
-test('Abstimmen, umentscheiden, eine Stimme pro Gerät', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  assert.equal(L.abstimmen(z, G1, 'a', z.runde, 1), 'ok');
-  assert.equal(L.abstimmen(z, G2, 'b', z.runde, 1), 'ok');
-  assert.equal(L.abstimmen(z, G1, 'b', z.runde, 2), 'ok');     // umentschieden
-  const a = L.auszaehlen(z);
+test('Altes Format (Version 1) wird durch einen frischen Start ersetzt', () => {
+  const alt = { runde: 'x', frage: 'Sollen wir …?', optionen: [{ id: 'a', text: 'Ja' }, { id: 'b', text: 'Nein' }],
+    offen: false, stimmen: { [G(1)]: 'b' }, schritt: 'weitermachen', verlauf: [] };
+  const z = L.zustandErgaenzen(alt, 5, rid);
+  assert.notEqual(z, alt);
+  assert.equal(z.version, L.VERSION);
+  assert.equal(z.offen, true);
+  assert.deepEqual(z.stimmen, {});
+  // Gültiger Zustand bleibt dasselbe Objekt (dann muss nichts gespeichert werden)
+  assert.equal(L.zustandErgaenzen(z, 6, rid), z);
+});
+
+test('Jede Frage einzeln abstimmen, umentscheiden, eine Stimme pro Gerät und Frage', () => {
+  const z = L.ablaufStarten(0, rid);
+  assert.equal(L.abstimmen(z, G(1), 'weitermachen', 'a', z.runde, 1), 'ok');
+  assert.equal(L.abstimmen(z, G(1), 'umfang', 'b', z.runde, 1), 'ok');
+  assert.equal(L.abstimmen(z, G(2), 'weitermachen', 'b', z.runde, 1), 'ok');
+  assert.equal(L.abstimmen(z, G(1), 'weitermachen', 'b', z.runde, 2), 'ok');   // umentschieden
+  const a = L.auszaehlen(z, 'weitermachen');
   assert.equal(a.gesamt, 2);
   assert.deepEqual(a.ergebnis.map(e => e.stimmen), [0, 2]);
   assert.deepEqual(a.vorne, ['b']);
-  assert.deepEqual(a.ergebnis.map(e => e.prozent), [0, 100]);
+  assert.equal(L.auszaehlen(z, 'umfang').gesamt, 1);
+  assert.equal(L.auszaehlen(z, 'anzahl').gesamt, 0);
+  assert.deepEqual(L.personen(z), { angefangen: 2, fertig: 0 });
+  assert.equal(L.abstimmen(z, G(1), 'anzahl', 'a', z.runde, 3), 'ok');
+  assert.deepEqual(L.personen(z), { angefangen: 2, fertig: 1 });
 });
 
 test('Ungültige Stimmen werden abgelehnt', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  assert.equal(L.abstimmen(z, 'kurz', 'a', z.runde, 1), 'geraet');
-  assert.equal(L.abstimmen(z, G1, 'x', z.runde, 1), 'wahl');
-  assert.equal(L.abstimmen(z, G1, 'a', 'alte-runde', 1), 'runde');
+  const z = L.ablaufStarten(0, rid);
+  assert.equal(L.abstimmen(z, 'kurz', 'weitermachen', 'a', z.runde, 1), 'geraet');
+  assert.equal(L.abstimmen(z, G(1), 'gibtsnicht', 'a', z.runde, 1), 'frage');
+  assert.equal(L.abstimmen(z, G(1), undefined, 'a', z.runde, 1), 'frage');      // bei mehreren Fragen nötig
+  assert.equal(L.abstimmen(z, G(1), 'weitermachen', 'x', z.runde, 1), 'wahl');
+  assert.equal(L.abstimmen(z, G(1), 'weitermachen', 'a', 'alte-runde', 1), 'runde');
   L.lehrerAktion(z, 'beenden', {}, 2, rid);
-  assert.equal(L.abstimmen(z, G1, 'a', z.runde, 3), 'beendet');
-  assert.equal(L.auszaehlen(z).gesamt, 0);
+  assert.equal(L.abstimmen(z, G(1), 'weitermachen', 'a', z.runde, 3), 'beendet');
+  assert.equal(L.auszaehlen(z, 'weitermachen').gesamt, 0);
 });
 
-test('Handy sieht Zwischenstand erst nach dem Beenden', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  L.abstimmen(z, G1, 'a', z.runde, 1);
-  let h = L.handyAnsicht(z, G1);
-  assert.equal(h.meine, 'a');
-  assert.equal(h.ergebnis, undefined);
-  assert.equal(h.gesamt, undefined);
-  assert.equal(L.handyAnsicht(z, G2).meine, null);
-  L.lehrerAktion(z, 'beenden', {}, 2, rid);
-  h = L.handyAnsicht(z, G2);
-  assert.equal(h.offen, false);
-  assert.equal(h.gesamt, 1);
-  assert.deepEqual(h.vorne, ['a']);
+test('Höchstzahl der Geräte', () => {
+  const z = L.ablaufStarten(0, rid);
+  for (let i = 0; i < L.MAX_GERAETE; i++) z.stimmen['g-' + String(i).padStart(8, '0')] = { weitermachen: 'a' };
+  assert.equal(L.abstimmen(z, G(9999), 'weitermachen', 'a', z.runde, 1), 'voll');
+  const bekannt = 'g-' + '0'.repeat(8);
+  assert.equal(L.abstimmen(z, bekannt, 'umfang', 'a', z.runde, 1), 'ok');     // vorhandenes Gerät darf weiter
 });
 
-test('Beenden, weiter abstimmen, Gleichstand', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  L.abstimmen(z, G1, 'a', z.runde, 1);
-  L.abstimmen(z, G2, 'b', z.runde, 1);
-  assert.equal(L.lehrerAktion(z, 'beenden', {}, 2, rid), z);
-  assert.equal(L.lehrerAktion(z, 'beenden', {}, 3, rid), null);  // schon beendet
-  assert.deepEqual(L.auszaehlen(z).vorne, ['a', 'b']);
-  assert.equal(L.lehrerAktion(z, 'fortsetzen', {}, 4, rid), z);
-  assert.equal(z.offen, true);
-  assert.equal(L.abstimmen(z, G3, 'a', z.runde, 5), 'ok');        // Stimmen bleiben erhalten
-  assert.equal(L.auszaehlen(z).gesamt, 3);
-});
-
-test('Neue Umfrage: eigene Frage, Stimmen gelöscht, Eingaben geprüft', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  L.abstimmen(z, G1, 'a', z.runde, 1);
-  const neu = L.lehrerAktion(z, 'neu', { frage: '  Wie fanden Sie   den Ausflug? ', optionen: ['Gut', ' ', 'Mittel', 'gut', 'Schlecht'] }, 5, rid);
-  assert.equal(neu.frage, 'Wie fanden Sie den Ausflug?');
-  assert.deepEqual(neu.optionen.map(o => o.text), ['Gut', 'Mittel', 'Schlecht']);   // leer + doppelt entfernt
-  assert.notEqual(neu.runde, z.runde);
-  assert.deepEqual(neu.stimmen, {});
-  assert.equal(neu.offen, true);
-  assert.deepEqual(L.lehrerAktion(z, 'neu', { frage: '', optionen: ['a', 'b'] }, 6, rid), { fehler: 'frage' });
-  assert.deepEqual(L.lehrerAktion(z, 'neu', { frage: 'X?', optionen: ['nur eine'] }, 6, rid), { fehler: 'optionen' });
-  const viele = L.lehrerAktion(z, 'neu', { frage: 'X?', optionen: ['1', '2', '3', '4', '5', '6', '7', '8'] }, 6, rid);
-  assert.equal(viele.optionen.length, 6);
-  assert.deepEqual(L.lehrerAktion(z, 'quatsch', {}, 6, rid), { fehler: 'aktion' });
-});
-
-test('Kaputter Speicherstand wird ersetzt', () => {
-  assert.equal(L.zustandErgaenzen({ frage: 1 }, 0, rid).frage, L.ABLAUF.fragen[L.ABLAUF.start].frage);
-  const z = L.zustandErgaenzen({ frage: 'F?', optionen: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }] }, 0, rid);
-  assert.equal(z.offen, true);
-  assert.deepEqual(z.stimmen, {});
-  assert.ok(z.runde);
-});
-
-test('Höchstzahl an Geräten', () => {
-  const z = L.neuerZustand(0, undefined, undefined, rid);
-  for (let i = 0; i < L.MAX_STIMMEN; i++) assert.equal(L.abstimmen(z, 'geraet-' + String(i).padStart(6, '0'), 'a', z.runde, 1), 'ok');
-  assert.equal(L.abstimmen(z, 'geraet-neu-xyz', 'a', z.runde, 1), 'voll');
-  assert.equal(L.abstimmen(z, 'geraet-000000', 'b', z.runde, 1), 'ok');   // umentscheiden geht weiter
-});
-
-// ---------- Ablauf mit Folgefragen ----------
-
-function runde(z, ja, nein) {
-  let i = 0;
-  for (let k = 0; k < ja; k++) L.abstimmen(z, 'geraet-ja-' + String(i++).padStart(4, '0'), 'a', z.runde, 1);
-  for (let k = 0; k < nein; k++) L.abstimmen(z, 'geraet-ne-' + String(i++).padStart(4, '0'), 'b', z.runde, 1);
-  L.lehrerAktion(z, 'beenden', {}, 2, rid);
-  return z;
-}
-
-test('Ablauf: Mehrheit „Nein“ beendet die Umfrage', () => {
-  const z = runde(L.ablaufStarten(0, rid), 5, 15);
+test('Handy sieht Ergebnisse erst nach dem Beenden; Beamer sieht die Zahlen', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'b', 'b'], ['b', 'a']]);
+  const h = L.handyAnsicht(z, G(1));
+  assert.equal(h.ergebnisse, undefined);
+  assert.equal(h.entscheidung, undefined);
+  assert.deepEqual(h.meine, { weitermachen: 'a', umfang: 'b', anzahl: 'b' });
+  assert.equal(h.fragen.length, 3);
+  assert.equal(h.fragen[0].optionen[0].weiter, undefined, 'Handys brauchen „weiter“ nicht');
+  assert.deepEqual(L.handyAnsicht(z, 'kaputt!').meine, {});
   const b = L.beamerAnsicht(z);
-  assert.equal(b.ablauf.gewonnen, 'b');
-  assert.equal(b.ablauf.fertig, true);
-  assert.equal(b.ablauf.weiter, null);
-  assert.deepEqual(b.ablauf.verlauf.map(v => v.antwort), ['Nein, lieber aufhören']);
-  assert.deepEqual(L.lehrerAktion(z, 'weiter', {}, 3, rid), { fehler: 'zustand' });
-  assert.equal(L.handyAnsicht(z, 'geraet-ja-0000').ablauf.fertig, true);
-});
-
-test('Ablauf: Ja → wie bisher', () => {
-  let z = runde(L.ablaufStarten(0, rid), 14, 6);
-  assert.equal(L.beamerAnsicht(z).ablauf.weiter, 'umfang');
-  assert.equal(L.handyAnsicht(z, 'geraet-ja-0000').ablauf.weiter, true);
-  z = L.lehrerAktion(z, 'weiter', { runde: z.runde }, 3, rid);
-  assert.equal(z.schritt, 'umfang');
-  assert.equal(z.offen, true);
-  assert.deepEqual(z.stimmen, {});
-  assert.equal(L.beamerAnsicht(z).nummer, 2);
-  assert.match(z.optionen[0].text, /alle 9 Sprachen/);
-  z = runde(z, 12, 8);
-  const b = L.beamerAnsicht(z);
-  assert.equal(b.ablauf.fertig, true);
-  assert.deepEqual(b.ablauf.verlauf.map(v => [v.antwort, v.stimmen, v.gesamt]),
-    [['Ja, weitermachen', 14, 20], ['Wie bisher: alle 9 Sprachen', 12, 20]]);
-  // Vollständiges Ergebnis je Frage für die Zusammenfassung
-  assert.deepEqual(b.ablauf.verlauf[0].ergebnis.map(e => [e.text, e.stimmen, e.prozent]),
-    [['Ja, weitermachen', 14, 70], ['Nein, lieber aufhören', 6, 30]]);
-  assert.equal(b.ablauf.verlauf[0].gewaehlt, 'a');
-  assert.equal(b.ablauf.verlauf[0].lehrkraft, false);
-});
-
-test('Ablauf: Ja → kürzer → 3 Sprachen', () => {
-  let z = runde(L.ablaufStarten(0, rid), 11, 9);
-  z = L.lehrerAktion(z, 'weiter', { runde: z.runde }, 3, rid);
-  z = runde(z, 7, 13);                                   // „Kürzer“ ist Antwort b
-  assert.equal(L.beamerAnsicht(z).ablauf.weiter, 'anzahl');
-  const alt = z.runde;
-  z = L.lehrerAktion(z, 'weiter', { runde: z.runde }, 4, rid);
-  assert.equal(z.schritt, 'anzahl');
-  assert.equal(L.lehrerAktion(z, 'weiter', { runde: alt }, 5, rid), null);   // doppelt geklickt
-  assert.equal(L.beamerAnsicht(z).nummer, 3);
-  z = runde(z, 4, 16);
-  const b = L.beamerAnsicht(z);
-  assert.equal(b.ablauf.fertig, true);
-  assert.deepEqual(b.ablauf.verlauf.map(v => v.antwort),
-    ['Ja, weitermachen', 'Kürzer: weniger Sprachen', '3 zufällig ausgewählte Sprachen']);
-});
-
-test('Ablauf: Gleichstand – die Lehrkraft entscheidet', () => {
-  let z = runde(L.ablaufStarten(0, rid), 10, 10);
-  let b = L.beamerAnsicht(z);
-  assert.equal(b.ablauf.gleichstand, true);
-  assert.equal(b.ablauf.gewonnen, null);
-  assert.deepEqual(b.ablauf.auswahl, ['a', 'b']);
-  assert.deepEqual(L.lehrerAktion(z, 'weiter', {}, 3, rid), { fehler: 'zustand' });
-  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { wahl: 'x' }, 3, rid), { fehler: 'wahl' });
-  L.lehrerAktion(z, 'entscheiden', { wahl: 'a' }, 3, rid);
-  b = L.beamerAnsicht(z);
-  assert.equal(b.ablauf.gewonnen, 'a');
-  assert.equal(b.ablauf.verlauf[0].lehrkraft, true);
-  assert.equal(b.ablauf.weiter, 'umfang');
-  // Wieder öffnen setzt die Entscheidung zurück
-  L.lehrerAktion(z, 'fortsetzen', {}, 4, rid);
+  assert.deepEqual(b.personen, { angefangen: 2, fertig: 1 });
+  assert.equal(b.ergebnisse.weitermachen.gesamt, 2);
+  assert.equal(b.entscheidung, undefined);
   L.lehrerAktion(z, 'beenden', {}, 5, rid);
-  assert.equal(L.beamerAnsicht(z).ablauf.gewonnen, null);
-  // Ohne Stimmen: Lehrkraft kann jede Antwort wählen
-  const leer = runde(L.ablaufStarten(0, rid), 0, 0);
-  assert.deepEqual(L.beamerAnsicht(leer).ablauf.auswahl, ['a', 'b']);
-  L.lehrerAktion(leer, 'entscheiden', { wahl: 'b' }, 3, rid);
-  assert.equal(L.beamerAnsicht(leer).ablauf.fertig, true);
-  // Eindeutige Mehrheit: nichts zu entscheiden
-  const klar = runde(L.ablaufStarten(0, rid), 3, 1);
-  assert.deepEqual(L.lehrerAktion(klar, 'entscheiden', { wahl: 'b' }, 3, rid), { fehler: 'wahl' });
+  const h2 = L.handyAnsicht(z, G(2));
+  assert.equal(h2.ergebnisse.umfang.gesamt, 2);
+  assert.ok(h2.entscheidung);
 });
 
-test('Neue Umfrage mit Ablauf und einzelne Frage ohne Ablauf', () => {
-  const z = L.neuerZustand(0, 'Eigene Frage?', ['A', 'B'], rid);
-  assert.equal(z.schritt, null);
-  assert.equal(L.beamerAnsicht(z).ablauf, undefined);
-  runde(z, 2, 1);
-  assert.equal(L.handyAnsicht(z, 'geraet-ja-0000').ablauf, undefined);
-  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { wahl: 'a' }, 3, rid), { fehler: 'zustand' });
-  const neu = L.lehrerAktion(z, 'neu', { ablauf: true }, 4, rid);
-  assert.equal(neu.schritt, 'weitermachen');
-  assert.deepEqual(neu.verlauf, []);
+test('Entscheidung: Mehrheit „Nein“ bei Frage 1 → aufhören; Frage 2 und 3 nur zur Info', () => {
+  const z = L.ablaufStarten(0, rid);
+  // 8 × Nein, 7 × Ja – alle beantworten trotzdem Frage 2 und 3
+  abstimmenAlle(z, [
+    ...Array(8).fill(['b', 'b', 'b']),
+    ...Array(7).fill(['a', 'b', 'a']),
+  ]);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  const e = L.entscheidung(z);
+  assert.equal(e.fertig, true);
+  assert.equal(e.wartet, null);
+  assert.deepEqual(e.schritte.map(s => [s.frage, s.gewonnen]), [['weitermachen', 'b']]);
+  assert.equal(e.fazit, 'Wir hören mit dem Begrüßungsritual auf.');
+  // Die Ergebnisse der anderen Fragen gibt es trotzdem
+  assert.equal(L.auszaehlen(z, 'umfang').gesamt, 15);
+  assert.equal(L.auszaehlen(z, 'anzahl').ergebnis[1].stimmen, 8);
+});
+
+test('Entscheidung: Ja → kürzer → 3 Sprachen', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'b', 'b'], ['a', 'b', 'b'], ['b', 'a', 'a'], ['a', 'b', 'b']]);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  const e = L.entscheidung(z);
+  assert.equal(e.fertig, true);
+  assert.deepEqual(e.schritte.map(s => s.gewonnen), ['a', 'b', 'b']);
+  assert.equal(e.fazit, 'Wir machen weiter – mit 3 zufällig ausgewählten Sprachen.');
+});
+
+test('Entscheidung: Ja → wie bisher (Frage 3 zählt nicht)', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'a', 'b'], ['a', 'a', 'b'], ['b', 'b', 'a']]);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  const e = L.entscheidung(z);
+  assert.deepEqual(e.schritte.map(s => s.frage), ['weitermachen', 'umfang']);
+  assert.match(e.fazit, /allen 9 Sprachen/);
+});
+
+test('Gleichstand in der Kette: Lehrkraft entscheidet, danach geht die Kette weiter', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'b', 'a'], ['b', 'b', 'a']]);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  let e = L.entscheidung(z);
+  assert.equal(e.fertig, false);
+  assert.equal(e.wartet, 'weitermachen');
+  assert.deepEqual(e.schritte[0].auswahl, ['a', 'b']);
+  // Ungültige Entscheidungen
+  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { frage: 'weitermachen', wahl: 'x' }, 6, rid), { fehler: 'wahl' });
+  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { frage: 'anzahl', wahl: 'a' }, 6, rid), { fehler: 'wahl' }, 'Frage 3 ist noch nicht dran');
+  // Lehrkraft wählt „Ja“ → Frage 2 (eindeutig „kürzer“) → Frage 3 (eindeutig 6)
+  assert.ok(L.lehrerAktion(z, 'entscheiden', { frage: 'weitermachen', wahl: 'a' }, 6, rid));
+  e = L.entscheidung(z);
+  assert.equal(e.fertig, true);
+  assert.deepEqual(e.schritte.map(s => [s.gewonnen, s.lehrkraft]), [['a', true], ['b', false], ['a', false]]);
+  assert.match(e.fazit, /6 zufällig/);
+  // Wieder öffnen löscht die Entscheidung der Lehrkraft
+  L.lehrerAktion(z, 'fortsetzen', {}, 7, rid);
+  assert.deepEqual(z.entscheidungen, {});
+  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { frage: 'weitermachen', wahl: 'a' }, 8, rid), { fehler: 'zustand' });
+});
+
+test('Keine Stimmen: Lehrkraft kann zwischen allen Antworten wählen', () => {
+  const z = L.ablaufStarten(0, rid);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  const e = L.entscheidung(z);
+  assert.equal(e.wartet, 'weitermachen');
+  assert.deepEqual(e.schritte[0].auswahl, ['a', 'b']);
+  L.lehrerAktion(z, 'entscheiden', { frage: 'weitermachen', wahl: 'b' }, 6, rid);
+  assert.equal(L.entscheidung(z).fazit, 'Wir hören mit dem Begrüßungsritual auf.');
+});
+
+test('Zurücksetzen: alle Stimmen weg, neue Runde, gleiche Umfrage; Doppelklick ändert nichts', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'b', 'b'], ['b']]);
+  L.lehrerAktion(z, 'beenden', {}, 5, rid);
+  const z2 = L.lehrerAktion(z, 'zuruecksetzen', { runde: z.runde }, 6, rid);
+  assert.notEqual(z2.runde, z.runde);
+  assert.deepEqual(z2.stimmen, {});
+  assert.equal(z2.offen, true);
+  assert.equal(z2.art, 'ablauf');
+  assert.equal(z2.fragen.length, 3);
+  assert.equal(L.lehrerAktion(z2, 'zuruecksetzen', { runde: z.runde }, 7, rid), null, 'zweiter Klick mit alter Runde');
+  // Alte Runde kann nicht mehr abstimmen
+  assert.equal(L.abstimmen(z2, G(1), 'weitermachen', 'a', z.runde, 8), 'runde');
+  // Einzelne Frage bleibt beim Zurücksetzen dieselbe Frage
+  const e = L.lehrerAktion(z2, 'neu', { frage: 'Ausflug?', optionen: ['Ja', 'Nein'] }, 9, rid);
+  abstimmenAlle(e, [['a']]);
+  const e2 = L.lehrerAktion(e, 'zuruecksetzen', {}, 10, rid);
+  assert.equal(e2.art, 'einzeln');
+  assert.equal(e2.fragen[0].frage, 'Ausflug?');
+  assert.deepEqual(e2.stimmen, {});
+});
+
+test('Einzelne Frage: Eingaben prüfen, abstimmen ohne Frage-Key, keine Entscheidungskette', () => {
+  assert.deepEqual(L.eingabePruefen('', ['a', 'b']), { fehler: 'frage' });
+  assert.deepEqual(L.eingabePruefen('F?', ['a', '  ']), { fehler: 'optionen' });
+  assert.deepEqual(L.eingabePruefen('F?', ['Ja', 'ja']), { fehler: 'optionen' });
+  assert.deepEqual(L.eingabePruefen('  F? ', ['Ja', 'Nein', '', 'Vielleicht']), { frage: 'F?', optionen: ['Ja', 'Nein', 'Vielleicht'] });
+  assert.equal(L.eingabePruefen('F?', ['1', '2', '3', '4', '5', '6', '7']).optionen.length, 6);
+  const z = L.lehrerAktion(L.ablaufStarten(0, rid), 'neu', { frage: 'THW einladen?', optionen: ['Ja', 'Nein', 'Weiß nicht'] }, 1, rid);
+  assert.equal(z.art, 'einzeln');
+  assert.equal(z.fragen.length, 1);
+  assert.equal(L.abstimmen(z, G(1), undefined, 'c', z.runde, 2), 'ok');
+  assert.equal(L.abstimmen(z, G(2), 'f1', 'a', z.runde, 2), 'ok');
+  L.lehrerAktion(z, 'beenden', {}, 3, rid);
+  assert.equal(L.beamerAnsicht(z).entscheidung, undefined);
+  assert.equal(L.handyAnsicht(z, G(1)).entscheidung, undefined);
+  assert.deepEqual(L.handyAnsicht(z, G(1)).ergebnisse.f1.vorne, ['a', 'c']);
+  assert.deepEqual(L.lehrerAktion(z, 'entscheiden', { frage: 'f1', wahl: 'a' }, 4, rid), { fehler: 'zustand' });
+  assert.deepEqual(L.lehrerAktion(z, 'neu', { frage: 'X' }, 4, rid), { fehler: 'optionen' });
+  assert.equal(L.lehrerAktion(z, 'neu', { ablauf: true }, 5, rid).art, 'ablauf');
+  assert.deepEqual(L.lehrerAktion(z, 'quatsch', {}, 5, rid), { fehler: 'aktion' });
+});
+
+test('Beenden und Wieder öffnen behalten die Stimmen', () => {
+  const z = L.ablaufStarten(0, rid);
+  abstimmenAlle(z, [['a', 'a', 'a']]);
+  assert.ok(L.lehrerAktion(z, 'beenden', {}, 5, rid));
+  assert.equal(L.lehrerAktion(z, 'beenden', {}, 6, rid), null);
+  assert.equal(z.beendet, 5);
+  assert.ok(L.lehrerAktion(z, 'fortsetzen', {}, 7, rid));
+  assert.equal(L.lehrerAktion(z, 'fortsetzen', {}, 8, rid), null);
+  assert.equal(z.offen, true);
+  assert.deepEqual(L.personen(z), { angefangen: 1, fertig: 1 });
 });

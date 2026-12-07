@@ -3,10 +3,11 @@
  * Der Zustand liegt in einem einzigen Durable Object „Umfrage“ und wird dort gespeichert.
  * Handys und Beamer fragen den Stand regelmäßig per normalem HTTPS ab (klappt auch hinter Schulfiltern).
  *
- *   GET  /api/stand?geraet=<id>              Handy: Frage, Antworten, eigene Stimme; Ergebnis erst nach dem Beenden
- *   POST /api/stimme  {geraet, runde, wahl}   Handy: Stimme abgeben oder ändern
- *   GET  /api/beamer                          Beamer: alles inkl. Stimmenzahl
- *   POST /api/lehrer  {aktion, …}             Beamer: beenden | fortsetzen | neu {frage, optionen}
+ *   GET  /api/stand?geraet=<id>                     Handy: alle Fragen, eigene Antworten; Ergebnis erst nach dem Beenden
+ *   POST /api/stimme  {geraet, runde, frage, wahl}   Handy: Antwort auf eine Frage abgeben oder ändern
+ *   GET  /api/beamer                                 Beamer: alles inkl. Zahl der Stimmen
+ *   POST /api/lehrer  {aktion, …}                    Beamer: beenden | fortsetzen | entscheiden {frage, wahl}
+ *                                                    | zuruecksetzen | neu {ablauf: true} | neu {frage, optionen}
  *
  * Ohne PIN: Die SuS bekommen nur den Handy-Link (QR-Code), die Beamer-Adresse kennt nur die Lehrkraft.
  */
@@ -39,7 +40,9 @@ export class Umfrage extends DurableObject {
     super(ctx, env);
     this.z = null;
     ctx.blockConcurrencyWhile(async () => {
-      this.z = L.zustandErgaenzen(await ctx.storage.get('zustand'), Date.now());
+      const roh = await ctx.storage.get('zustand');
+      this.z = L.zustandErgaenzen(roh, Date.now());
+      if (this.z !== roh) await ctx.storage.put('zustand', this.z);   // neu angelegt oder altes Format ersetzt
     });
   }
 
@@ -58,10 +61,10 @@ export class Umfrage extends DurableObject {
     if (url.pathname === '/api/stimme' && request.method === 'POST') {
       const d = await body(request);
       if (!d) return json({ fehler: 'ungueltig' }, 400);
-      const r = L.abstimmen(this.z, d.geraet, d.wahl, d.runde, jetzt);
+      const r = L.abstimmen(this.z, d.geraet, d.frage, d.wahl, d.runde, jetzt);
       if (r === 'ok') await this.speichern();
       return json({ ok: r === 'ok', fehler: r === 'ok' ? null : r, stand: L.handyAnsicht(this.z, d.geraet) },
-        r === 'ok' ? 200 : r === 'geraet' || r === 'wahl' ? 400 : 409);
+        r === 'ok' ? 200 : r === 'geraet' || r === 'wahl' || r === 'frage' ? 400 : 409);
     }
 
     if (url.pathname === '/api/beamer' && request.method === 'GET') {

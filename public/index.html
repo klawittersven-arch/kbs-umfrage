@@ -16,26 +16,46 @@
     <div class="kbs">KBS · UMFRAGE</div>
   </header>
 
-  <div id="schritt" class="schritt" hidden></div>
+  <div class="fortschritt">
+    <div id="schritt" class="schritt" hidden></div>
+    <div id="punkte" class="punkte" hidden aria-hidden="true"></div>
+  </div>
   <h1 id="frage" class="frage"></h1>
 
-  <!-- Abstimmen -->
+  <!-- Abstimmen: eine Frage nach der anderen -->
   <main id="wahl" hidden>
     <div id="knoepfe" class="knoepfe"></div>
     <p id="status" class="status" role="status" aria-live="polite">Tippen Sie auf Ihre Antwort.</p>
+    <div id="nav" class="nav" hidden>
+      <button id="btnZurueck" class="navknopf" type="button">← Zurück</button>
+      <span class="sp"></span>
+      <button id="btnVor" class="navknopf" type="button">Weiter →</button>
+    </div>
+    <p class="klein">Die Umfrage ist anonym.</p>
+  </main>
+
+  <!-- Alle Fragen beantwortet, Umfrage läuft noch -->
+  <main id="geschafft" hidden>
+    <p id="gStatus" class="status ok">✓ Ihre Antworten sind angekommen.</p>
+    <p class="gtext">Ihre Antworten (zum Ändern antippen):</p>
+    <ol id="meineListe" class="meineliste"></ol>
+    <p class="warten">Warten Sie, bis Ihre Lehrkraft das Ergebnis zeigt.</p>
     <p class="klein">Die Umfrage ist anonym.</p>
   </main>
 
   <!-- Nach dem Beenden -->
   <main id="ende" hidden>
     <p id="beendet" class="beendet">Die Umfrage ist beendet.</p>
-    <div id="balken" class="balken"></div>
-    <p id="gleich" class="gleich" hidden>Gleichstand!</p>
-    <p id="deine" class="deine"></p>
-    <p id="hinweis" class="hinweis" hidden></p>
-    <div id="fertig" class="fertig" hidden>
-      <h2>Entscheidung der Klasse</h2>
-      <ol id="verlauf" class="verlauf"></ol>
+    <!-- eine einzelne Frage -->
+    <div id="einzeln">
+      <div id="balken" class="balken"></div>
+      <p id="gleich" class="gleich" hidden>Gleichstand!</p>
+      <p id="deine" class="deine"></p>
+    </div>
+    <!-- mehrere Fragen (Begrüßungsritual) -->
+    <div id="mehr" hidden>
+      <div id="hfazit" class="hfazit"></div>
+      <ol id="hliste" class="hliste"></ol>
     </div>
   </main>
 

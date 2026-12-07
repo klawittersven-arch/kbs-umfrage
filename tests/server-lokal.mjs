@@ -33,9 +33,9 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/api/stimme' && req.method === 'POST') {
     const d = await lesen(req);
     if (!d) return json(res, { fehler: 'ungueltig' }, 400);
-    const r = L.abstimmen(z, d.geraet, d.wahl, d.runde, jetzt);
+    const r = L.abstimmen(z, d.geraet, d.frage, d.wahl, d.runde, jetzt);
     return json(res, { ok: r === 'ok', fehler: r === 'ok' ? null : r, stand: L.handyAnsicht(z, d.geraet) },
-      r === 'ok' ? 200 : r === 'geraet' || r === 'wahl' ? 400 : 409);
+      r === 'ok' ? 200 : r === 'geraet' || r === 'wahl' || r === 'frage' ? 400 : 409);
   }
   if (url.pathname === '/api/lehrer' && req.method === 'POST') {
     const d = await lesen(req);

@@ -3,15 +3,17 @@
 Die Klasse stimmt anonym mit dem Smartphone ab. Der Laptop am Beamer zeigt den QR-Code und wie viele
 schon abgestimmt haben. Ein Knopf beendet die Umfrage und zeigt das Ergebnis. Es muss nichts installiert werden.
 
-Vorgabe ist die Umfrage zum **Begrüßungsritual** mit bis zu drei Fragen nacheinander:
+Vorgabe ist die Umfrage zum **Begrüßungsritual** mit drei Fragen. Die SuS beantworten **alle drei Fragen
+nacheinander** auf dem Handy – nach dem Antippen springt das Handy automatisch zur nächsten Frage:
 
 1. **Sollen wir das Begrüßungsritual weitermachen?** – Ja / Nein
-   (Mehrheit „Nein“ → fertig)
-2. **Wie soll das Begrüßungsritual weitergehen?** – Wie bisher: alle 9 Sprachen / Kürzer: weniger Sprachen
-   (Mehrheit „Wie bisher“ → fertig)
-3. **Wie viele Sprachen sollen es sein?** – 6 / 3 zufällig ausgewählte Sprachen
+2. **Falls wir weitermachen: Wie soll das Begrüßungsritual sein?** – Wie bisher: alle 9 Sprachen / Kürzer: weniger Sprachen
+3. **Falls es kürzer wird: Wie viele Sprachen sollen es sein?** – 6 / 3 zufällig ausgewählte Sprachen
 
-Am Ende zeigen Beamer und Handys die **Entscheidung der Klasse** (alle Antworten mit Stimmenzahl).
+Nach dem Beenden zeigt der Beamer oben die **Entscheidung der Klasse** und darunter das vollständige Ergebnis
+aller drei Fragen. Die Entscheidung ergibt sich so: Mehrheit „Nein“ bei Frage 1 → „Wir hören mit dem
+Begrüßungsritual auf.“ Mehrheit „Ja“ → es zählt Frage 2; „Kürzer“ → es zählt Frage 3. Fragen, die für die
+Entscheidung nicht mehr zählen, stehen trotzdem da – blass und mit „Nur zur Info“.
 
 | | Adresse |
 |---|---|
@@ -33,44 +35,46 @@ kennt nur die Lehrkraft. Kolleginnen und Kollegen können die Umfrage ohne Einri
    (Deploy command `npx wrangler deploy`, Path `/`); einen Branch fragt Cloudflare nicht ab – es nimmt
    automatisch **main**. Danach geht jede Änderung nach ca. einer Minute automatisch online.
 2. **Einmal testen:** `/beamer` am Laptop öffnen, mit dem Handy den QR-Code scannen, abstimmen,
-   am Beamer **Umfrage beenden & Ergebnis zeigen** drücken. Danach **Neue Umfrage … →
-   Begrüßungsritual neu starten**, damit die Teststimme weg ist.
+   am Beamer **Beenden & Ergebnis zeigen** drücken. Danach **↺ Zurücksetzen**, damit die Teststimmen weg sind.
 
 ## Ablauf im Unterricht
 
 1. Laptop an den Beamer, `/beamer` öffnen, **F** für Vollbild.
-2. Die SuS scannen den QR-Code (Folie oder Beamer) und tippen ihre Antwort an. Jedes Handy hat
-   **eine Stimme** und kann bis zum Ende **umentscheiden**.
-3. Am Beamer steht nur die **Zahl der Stimmen** – der Zwischenstand bleibt verborgen, damit niemand
-   einfach der Mehrheit folgt.
-4. **Umfrage beenden & Ergebnis zeigen** (oder **Enter**): Die Balken wachsen, die Mehrheit ist markiert,
-   bei Gleichstand steht „Gleichstand!“. Die Handys zeigen das Ergebnis kurz danach, dazu die eigene Stimme.
-5. **Folgefrage:** Führt die Mehrheit zu einer weiteren Frage, steht rechts **Weiter zur nächsten Frage →**
-   (oder **Enter**). Die Handys zeigen „Gleich kommt die nächste Frage …“ und springen dann von selbst um;
-   jede Frage wird neu abgestimmt.
-6. **Gleichstand** (oder keine Stimmen): Rechts stehen die gleichauf liegenden Antworten als Knöpfe –
-   die Lehrkraft entscheidet (z. B. nach einer kurzen Diskussion). Oder **Wieder öffnen** und weiter abstimmen lassen.
-7. **Fertig:** Rechts steht die **Entscheidung der Klasse**, auf den Handys ebenso.
-8. **Wieder öffnen** öffnet eine versehentlich beendete Frage wieder; die Stimmen bleiben erhalten.
+2. Vorher (oder nach einem Test) oben rechts **↺ Zurücksetzen** drücken und bestätigen: Alle Stimmen werden
+   gelöscht, die Umfrage beginnt wieder bei Frage 1. Offene Handys springen von selbst zurück.
+3. Die SuS scannen den QR-Code (Folie oder Beamer) und tippen ihre Antworten an. Das Handy zeigt
+   „Frage 1 von 3“ und geht nach jedem Antippen automatisch weiter; mit **← Zurück** geht es eine Frage zurück.
+   Am Ende steht „Fertig – danke!“ mit allen eigenen Antworten – antippen, um eine Antwort zu ändern.
+4. Am Beamer steht nur, wie viele **fertig** sind (alle 3 Fragen beantwortet) und wie viele **noch dabei** sind –
+   der Zwischenstand bleibt verborgen, damit niemand einfach der Mehrheit folgt.
+5. **Beenden & Ergebnis zeigen** (oder **Enter**): Oben steht die Entscheidung der Klasse, darunter alle Fragen
+   mit Stimmen, Prozent und Balken (gut als Bildschirmfoto). Die Handys zeigen das Ergebnis kurz danach,
+   dazu die eigenen Antworten.
+6. **Gleichstand** (oder keine Stimmen) bei einer Frage, die für die Entscheidung zählt: Oben stehen die
+   gleichauf liegenden Antworten als Knöpfe – die Lehrkraft entscheidet (z. B. nach einer kurzen Diskussion).
+   Oder **Wieder öffnen** und weiter abstimmen lassen.
+7. **Wieder öffnen** öffnet eine versehentlich beendete Umfrage wieder; die Stimmen bleiben erhalten.
 
 ## Eine andere Frage stellen
 
-Am Beamer **Neue Umfrage …** (oder **N**): Frage und 2 bis 6 Antworten eintragen,
-**Neue Umfrage starten** (eine einzelne Frage, ohne Folgefragen). Die Stimmen der alten Umfrage werden
-dabei gelöscht. Alle Handys, auf denen die Seite noch offen ist, springen automatisch zur neuen Frage;
-wer sie geschlossen hat, scannt einfach denselben QR-Code noch einmal.
-**Begrüßungsritual neu starten** im Dialog beginnt wieder mit Frage 1 der Vorgabe.
+Am Beamer **Andere Frage stellen …** (oder **N**): Frage und 2 bis 6 Antworten eintragen,
+**Frage starten** (eine einzelne Frage). Die Stimmen der alten Umfrage werden dabei gelöscht. Alle Handys,
+auf denen die Seite noch offen ist, springen automatisch zur neuen Frage; wer sie geschlossen hat, scannt einfach
+denselben QR-Code noch einmal. **Zurücksetzen** startet dieselbe Frage ohne Stimmen neu.
+**Begrüßungsritual (3 Fragen) starten** im Dialog holt die Vorgabe zurück.
 
-Die Vorgabe mit den Folgefragen steht in **`public/js/standard.js`**. Auf GitHub die Datei öffnen, auf den
-Stift klicken, nur den Text zwischen den Hochkommas `' … '` ändern, „Commit changes“. `weiter` gibt an,
-welche Frage folgt, wenn diese Antwort die Mehrheit bekommt; Antworten ohne `weiter` beenden die Umfrage.
+Die Vorgabe steht in **`public/js/standard.js`**. Auf GitHub die Datei öffnen, auf den Stift klicken, nur den
+Text zwischen den Hochkommas `' … '` ändern, „Commit changes“, danach am Beamer **Zurücksetzen**.
+`weiter` gibt an, welche Frage für die Entscheidung als Nächstes zählt, wenn diese Antwort die Mehrheit bekommt;
+`fazit` ist der Satz, der dann als Entscheidung der Klasse am Beamer steht.
 
 ### Tasten am Beamer
 
 | Taste | Funktion |
 |---|---|
-| Enter | Umfrage beenden & Ergebnis zeigen – danach: weiter zur nächsten Frage |
-| N | Neue Umfrage |
+| Enter | Umfrage beenden & Ergebnis zeigen |
+| R | Zurücksetzen (mit Bestätigung) |
+| N | Andere Frage stellen |
 | F | Vollbild |
 
 ## Technik & Datenschutz
@@ -79,8 +83,8 @@ welche Frage folgt, wenn diese Antwort die Mehrheit bekommt; Antworten ohne `wei
   Handys und Beamer fragen den Stand per normalem HTTPS ab (Handys alle 2,5 s, nach dem Ende alle 5 s,
   nur solange die Seite sichtbar ist; nach 20 Minuten ohne Änderung hören sie auf). Die Handy-Seite ist
   sehr klein (ohne fremde Schriften oder Skripte) und lädt auch bei schwachem Netz schnell.
-- **Anonym:** Gespeichert wird pro Handy nur eine **zufällige Gerätekennung** und die gewählte Antwort –
-  keine Namen, keine Cookies. Eine neue Umfrage löscht die alten Stimmen.
+- **Anonym:** Gespeichert wird pro Handy nur eine **zufällige Gerätekennung** und die gewählten Antworten –
+  keine Namen, keine Cookies. Zurücksetzen oder eine andere Frage löscht die alten Stimmen.
 - Den Zwischenstand sieht nur der Beamer; die Handys bekommen das Ergebnis erst nach dem Beenden.
 - Eine Stimme pro Gerät: Wer in einem zweiten Browser oder privaten Fenster noch einmal abstimmt,
   zählt doppelt. Die Gesamtzahl am Beamer zeigt, ob das passiert ist.
@@ -111,10 +115,11 @@ node tests/server-lokal.mjs 8788                # lokaler Testserver ohne Cloudf
 node tests/e2e.mjs http://127.0.0.1:8788        # Browser-Durchlauf: Beamer + mehrere Handys (Playwright)
 ```
 
-Der Browser-Durchlauf prüft Abstimmen und Umentscheiden, den Zähler am Beamer, den verborgenen
-Zwischenstand, alle drei Fragen des Begrüßungsrituals nacheinander (Handys springen mit), ein zu spät
-kommendes Handy, Gleichstand mit Entscheidung der Lehrkraft, „Wieder öffnen“, die Entscheidung der Klasse
-auf Beamer und Handys, eine eigene einzelne Frage und die Prüfung der Eingaben.
+Der Browser-Durchlauf prüft: Zurücksetzen (mit Abbrechen), automatisches Weiterspringen Frage 1 → 2 → 3,
+Zurück/Weiter und Ändern aus der Liste, den Zähler „fertig / noch dabei“, den verborgenen Zwischenstand,
+Gleichstand mit Entscheidung der Lehrkraft, ein zu spät kommendes Handy, Mehrheit „Nein“ (Frage 2 und 3
+nur zur Info), „Wieder öffnen“, eine nicht gesendete Antwort (Netzfehler), keine Stimmen, eine eigene
+einzelne Frage, die Prüfung der Eingaben sowie kleine Handys und einen 1280×720-Beamer.
 Bildschirmfotos landen in `tests/ergebnisse/`.
 
 ---
